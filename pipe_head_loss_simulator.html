@@ -1,0 +1,1652 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Head Loss in a Bent Pipe Line | Interactive Simulator</title>
+<script>
+  window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] },
+                     options: { skipHtmlTags: ['script','noscript','style','textarea','pre','code'] } };
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js"></script>
+<style>
+  :root {
+    --bg: #f7f6f2; --surface: #ffffff; --surface-2: #f1efe9; --input: #ffffff;
+    --ink: #1d1d1b; --ink-2: #4a4945; --ink-3: #77756f; --rule: #dedbd2; --rule-strong: #cfcbc1;
+    --s1: #2a6fdb; --s2: #d9730d; --ok: #2e8b57; --red: #c2362b;
+    --pipe: #d9b48f; --pipe-edge: #a8754a;
+    --grid: #e6e3db; --grid-minor: #f1efe9; --grid-curve: #bdb9ae;
+    --tip-bg: #1d1d1b; --tip-ink: #f0efec;
+    --warn-bg: #fff4e0; --warn-ink: #7a4a00; --code-bg: #f4f2ec;
+    --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 16px rgba(0,0,0,.04);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    --bg: #141413; --surface: #1d1d1b; --surface-2: #262623; --input: #262623;
+    --ink: #ecebe6; --ink-2: #c4c2bb; --ink-3: #93918a; --rule: #34332f; --rule-strong: #46443f;
+    --s1: #4a8ae8; --s2: #cf6c1b; --ok: #5cc48a; --red: #f07b6f;
+    --pipe: #5e4630; --pipe-edge: #c99a6c;
+    --grid: #33322e; --grid-minor: #262623; --grid-curve: #5d5b55;
+    --tip-bg: #33322e; --tip-ink: #ecebe6;
+    --warn-bg: #3a2e14; --warn-ink: #f1c983; --code-bg: #191917;
+    --shadow: none;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15.5px/1.55 var(--sans); }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 0 16px; }
+  header.top { border-bottom: 1px solid var(--rule); background: var(--bg); position: sticky; top: 0; z-index: 20; }
+  .top .wrap { display: flex; align-items: center; gap: 20px; min-height: 54px; flex-wrap: wrap; }
+  .brand { font-weight: 600; font-size: 15px; }
+  nav { display: flex; gap: 4px; margin-left: auto; flex-wrap: wrap; align-items: center; }
+  nav a, nav button { font: 500 13.5px var(--sans); color: var(--ink-2); text-decoration: none; background: none;
+    border: 1px solid transparent; border-radius: 8px; padding: 6px 11px; cursor: pointer; }
+  nav a:hover, nav button:hover { background: var(--surface-2); color: var(--ink); }
+  nav button[aria-pressed="true"] { border-color: var(--rule-strong); color: var(--ink); background: var(--surface); }
+  nav .theme { border-color: var(--rule); }
+  section, .pagehead { scroll-margin-top: 70px; }
+  .pagehead { padding: 30px 0 6px; }
+  .eyebrow { font-size: .78rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--s1); margin-bottom: 6px; }
+  h1 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 8px; }
+  h2 { font-size: 1.3rem; line-height: 1.25; margin: 0 0 12px; }
+  h3 { font: 600 12.5px var(--sans); margin: 0 0 8px; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-2); }
+  .lede { color: var(--ink-2); max-width: 880px; margin: 0 0 22px; }
+  section.block { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; padding: 22px 24px; margin: 0 0 20px; box-shadow: var(--shadow); }
+  .hidden { display: none !important; }
+
+  /* simulator layout */
+  .sim { display: grid; grid-template-columns: 380px 1fr; gap: 22px; align-items: start; }
+  @media (max-width: 1000px) { .sim { grid-template-columns: 1fr; } }
+  .controls fieldset { border: none; border-top: 1px solid var(--rule); margin: 0; padding: 14px 0 12px; }
+  .controls fieldset:first-of-type { border-top: none; padding-top: 0; }
+  .controls legend { font: 600 12px var(--sans); text-transform: uppercase; letter-spacing: .07em; color: var(--ink-2); padding: 0; margin-bottom: 8px; }
+  .row { display: flex; gap: 10px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
+  .row label { font-size: 13px; color: var(--ink-2); }
+  .field { display: flex; flex-direction: column; gap: 2px; flex: 1 1 100px; min-width: 0; }
+  .field span { font-size: 12px; color: var(--ink-2); }
+  input[type=number], select { font: 13.5px var(--sans); color: var(--ink); border: 1px solid var(--rule-strong); border-radius: 6px;
+    padding: 5px 7px; background: var(--input); width: 100%; min-width: 0; }
+  input[readonly] { background: var(--surface-2); color: var(--ink-3); }
+  input[type=number]:focus, select:focus { outline: 2px solid var(--s1); outline-offset: -1px; border-color: var(--s1); }
+  input[type=range], input[type=checkbox] { accent-color: var(--s1); }
+  input[type=range] { width: 100%; }
+  .seg { display: inline-flex; border: 1px solid var(--rule-strong); border-radius: 8px; overflow: hidden; width: 100%; }
+  .seg label { flex: 1; text-align: center; padding: 6px 4px; font-size: 12.5px; cursor: pointer; color: var(--ink-2); }
+  .seg input { display: none; }
+  .seg label:has(input:checked) { background: var(--s1); color: #fff; }
+  table.segtab { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  table.segtab th { font-weight: 500; color: var(--ink-2); text-align: left; padding: 3px; border-bottom: 1px solid var(--rule); }
+  table.segtab td { padding: 3px; }
+  table.segtab td:first-child { color: var(--ink-2); font-variant-numeric: tabular-nums; width: 22px; }
+  table.segtab select, table.segtab input { padding: 3px 4px; font-size: 12.5px; }
+  .btn { font: 500 13px var(--sans); border: 1px solid var(--rule-strong); background: var(--surface-2); border-radius: 6px; padding: 5px 10px; cursor: pointer; color: var(--ink); }
+  .btn:hover { border-color: var(--ink-3); }
+  .hint { font-size: 12px; color: var(--ink-3); margin: 4px 0 0; }
+
+  /* results */
+  .status { font-size: 13px; color: var(--ink-2); min-height: 20px; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); }
+  .dot.ok { background: var(--ok); } .dot.busy { background: var(--s2); animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+  .warns { margin: 0 0 12px; }
+  .warn { background: var(--warn-bg); color: var(--warn-ink); border-radius: 8px; padding: 7px 11px; font-size: 13px; margin: 0 0 6px; }
+  .warn::before { content: "\26A0  "; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .tile { border: 1px solid var(--rule); border-radius: 10px; padding: 10px 12px; background: var(--surface-2); }
+  .tile .k { font-size: 12px; color: var(--ink-2); }
+  .tile .v { font-weight: 600; font-size: 21px; line-height: 1.2; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .tile .u { font-size: 12px; color: var(--ink-2); font-weight: 400; margin-left: 3px; }
+  .tile.solved { border-color: var(--s1); }
+  .tile.solved .k::after { content: " \2190 solved"; color: var(--s1); font-weight: 600; }
+  .card { border: 1px solid var(--rule); border-radius: 10px; padding: 14px 14px 8px; margin-bottom: 16px; background: var(--surface); }
+  .card .cap { font-size: 12.5px; color: var(--ink-2); margin: 2px 0 6px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 1250px) { .two { grid-template-columns: 1fr; } }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-2); margin: 0 0 4px; }
+  .legend i { display: inline-block; width: 16px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 5px; }
+  .legend i.dash { border-top-style: dashed; }
+  svg text { font-family: var(--sans); }
+  table.res { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  table.res th { text-align: right; font-weight: 500; color: var(--ink-2); border-bottom: 1px solid var(--rule); padding: 5px 8px; }
+  table.res td { text-align: right; padding: 5px 8px; border-bottom: 1px solid var(--surface-2); }
+  table.res th:first-child, table.res td:first-child, table.res td.l, table.res th.l { text-align: left; }
+  table.res tfoot td { font-weight: 600; border-top: 1px solid var(--rule); border-bottom: none; }
+  .tablewrap { overflow-x: auto; }
+  #tip { position: fixed; pointer-events: none; background: var(--tip-bg); color: var(--tip-ink); font-size: 12.5px; line-height: 1.45;
+    padding: 7px 10px; border-radius: 8px; border: 1px solid var(--rule); z-index: 50; max-width: 300px; display: none; font-variant-numeric: tabular-nums; }
+  #tip b { font-weight: 600; }
+  #tip .sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; }
+
+  /* theory */
+  .theory { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 34px; }
+  @media (max-width: 1000px) { .theory { grid-template-columns: 1fr; } }
+  .eq { background: var(--surface-2); border-radius: 9px; padding: 6px 12px; margin: 8px 0 10px; overflow-x: auto; }
+  .terms { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  .terms td { padding: 5px 6px; border-bottom: 1px solid var(--surface-2); vertical-align: top; }
+  .terms td:first-child { white-space: nowrap; width: 1%; }
+  .ktab { border-collapse: collapse; font-size: 13px; }
+  .ktab td { padding: 2px 14px 2px 0; }
+  .ktab td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  ul.assume { margin: 6px 0 0; padding-left: 18px; color: var(--ink-2); font-size: 13.5px; }
+
+  /* hand calc and code */
+  ol.steps { padding-left: 0; list-style: none; counter-reset: st; margin: 0; }
+  ol.steps > li { counter-increment: st; position: relative; padding: 0 0 16px 42px; }
+  ol.steps > li::before { content: counter(st); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%;
+    background: var(--s1); color: #fff; font: 600 13px/28px var(--sans); text-align: center; }
+  ol.steps .t { font-weight: 600; margin: 3px 0 2px; }
+  ol.steps .x { color: var(--ink-2); font-size: 13.5px; margin: 0 0 6px; }
+  pre.eqs { font: 12.5px/1.6 var(--mono); background: var(--code-bg); border: 1px solid var(--rule); border-radius: 8px; padding: 9px 12px; margin: 0; overflow-x: auto; white-space: pre; color: var(--ink); }
+  pre.code { font: 12.5px/1.5 var(--mono); background: var(--code-bg); color: var(--ink); border: 1px solid var(--rule); border-radius: 8px; padding: 14px 16px; max-height: 620px; overflow: auto; margin: 10px 0 0; tab-size: 4; }
+  .proc { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin: 6px 0 20px; }
+  .proc div { border: 1px solid var(--rule); background: var(--surface-2); border-radius: 10px; padding: 12px 14px; font-size: 13.5px; }
+  .proc ol { margin: 4px 0 0; padding-left: 18px; }
+  #loading { position: absolute; inset: 0; background: color-mix(in srgb, var(--surface) 92%, transparent); display: flex; align-items: center; justify-content: center;
+    font-size: 14px; color: var(--ink-2); border-radius: 10px; z-index: 5; text-align: center; padding: 20px; }
+  .rel { position: relative; }
+  code { font-family: var(--mono); font-size: .92em; }
+  footer { color: var(--ink-3); font-size: 12px; padding: 6px 0 40px; }
+</style>
+</head>
+<body>
+<div id="tip"></div>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">Head Loss Simulator</div>
+    <nav>
+      <a href="#problem">Problem</a>
+      <a href="#simulator">Simulator</a>
+      <a href="#theory">Head-loss equation</a>
+      <button id="btnHand" aria-pressed="false">How to do this analysis by hand?</button>
+      <button id="btnCode" aria-pressed="false">View Python code</button>
+      <button id="btnTheme" class="theme" title="Switch light / dark">Light mode</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="pagehead" id="problem">
+  <div class="eyebrow">Pipe flows &middot; Major and minor losses</div>
+  <h1>Head Loss in a Bent Pipe Line</h1>
+  <p class="lede">A fluid flows from point 1 to point 2 through a line of straight pipe segments joined by bends,
+    with a valve and, optionally, a pump in the line (the <em>single pipe problem</em> from the notes).
+    Change the number of bends, the pipe diameters and wall roughness, add a pump, and either prescribe the
+    flow rate and find the pressure needed to drive it, or prescribe the pressures and find the flow rate.
+    All calculations run in Python (NumPy, SciPy) inside your browser.</p>
+  </div>
+
+  <!-- ===================== SIMULATOR ===================== -->
+  <section class="block" id="simulator">
+    <h2>Simulator</h2>
+    <div class="sim">
+      <div class="controls rel" id="controls">
+        <div id="loading">Loading Python (Pyodide, NumPy, SciPy)&hellip;<br>this takes a few seconds the first time.</div>
+        <fieldset>
+          <legend>What is given?</legend>
+          <div class="seg" role="radiogroup">
+            <label><input type="radio" name="mode" value="pressure" checked>Pressures &rarr; find Q</label>
+            <label><input type="radio" name="mode" value="flow">Flow rate &rarr; find p<sub>1</sub></label>
+          </div>
+          <div class="row">
+            <div class="field" id="fQ"><span>Flow rate Q (L/s)</span><input type="number" id="Q" value="2.0" min="0.0001" step="0.1"></div>
+            <div class="field" id="fp1"><span>Inlet pressure p<sub>1</sub> (kPa, gauge)</span><input type="number" id="p1" value="250" step="10"></div>
+            <div class="field"><span>Outlet pressure p<sub>2</sub> (kPa, gauge)</span><input type="number" id="p2" value="0" step="10"></div>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Fluid</legend>
+          <div class="row"><select id="fluid"></select></div>
+          <div class="row">
+            <div class="field"><span>&rho; (kg/m&sup3;)</span><input type="number" id="rho" step="1"></div>
+            <div class="field"><span>&mu; (Pa&middot;s)</span><input type="number" id="mu" step="0.0001"></div>
+            <div class="field"><span>p<sub>v</sub> (kPa abs)</span><input type="number" id="pv" step="0.1"></div>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Pipe line</legend>
+          <div class="row" style="justify-content:space-between"><label for="nb">Number of bends</label><b id="nbv">4</b></div>
+          <input type="range" id="nb" min="0" max="8" value="4">
+          <div class="row">
+            <div class="field"><span>Bend / joint type</span><select id="elbow"></select></div>
+          </div>
+          <div class="row" style="align-items:flex-end">
+            <div class="field" style="flex:0 0 78px"><span>All D (mm)</span><input type="number" id="allD" value="25" min="1" step="1"></div>
+            <div class="field"><span>All materials</span><select id="allMat"></select></div>
+            <button class="btn" id="applyAll">Apply</button>
+          </div>
+          <table class="segtab" id="segtab">
+            <thead><tr><th>#</th><th>Direction</th><th>L (m)</th><th>D (mm)</th><th>Material</th><th>&epsilon; (mm)</th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <p class="hint">Turning direction between segments adds a bend (90&deg; elbow, or a 180&deg; return bend if the line doubles back). Changing D adds an expansion or contraction.</p>
+        </fieldset>
+        <fieldset>
+          <legend>Valve</legend>
+          <div class="row">
+            <div class="field"><span>Type</span><select id="valve"></select></div>
+            <div class="field" style="flex:0 0 96px"><span>In segment</span><select id="valveSeg"></select></div>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Pump</legend>
+          <div class="row"><label><input type="checkbox" id="pumpOn"> Add a pump to the line</label></div>
+          <div class="row" id="pumpRow">
+            <div class="field" style="flex:0 0 96px"><span>In segment</span><select id="pumpSeg"></select></div>
+            <div class="field"><span>Shut-off head H<sub>s</sub> (m)</span><input type="number" id="Hs" value="20" min="0" step="1"></div>
+            <div class="field"><span>Q<sub>max</sub> (L/s)</span><input type="number" id="Qmax" value="4" min="0.001" step="0.5"></div>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Kinetic-energy factor &alpha;</legend>
+          <div class="seg">
+            <label><input type="radio" name="alpha" value="one" checked>&alpha; = 1</label>
+            <label><input type="radio" name="alpha" value="auto">2 if laminar, else 1</label>
+          </div>
+        </fieldset>
+      </div>
+
+      <div class="results">
+        <div class="status"><span class="dot busy" id="dot"></span><span id="statusText">Starting Python&hellip;</span></div>
+        <div class="warns" id="warns"></div>
+        <div class="tiles" id="tiles"></div>
+        <div class="card">
+          <h3>Pipe line</h3>
+          <div class="cap">Point 1 &rarr; point 2. Red &lowast; = fitting with a minor loss. Line width scales with diameter. Hover for details.</div>
+          <svg id="schem" width="100%" height="300"></svg>
+        </div>
+        <div class="card">
+          <h3>Energy and hydraulic grade lines</h3>
+          <div class="cap">Heads along the pipe axis. EGL falls steadily through friction, drops at each fitting, and jumps up at the pump. The gap EGL &minus; HGL is the velocity head; HGL &minus; z is the pressure head.</div>
+          <div class="legend"><span><i style="border-color:var(--s1)"></i>EGL</span><span><i style="border-color:var(--s2)"></i>HGL</span><span><i class="dash" style="border-color:var(--ink3)"></i>pipe elevation z</span></div>
+          <svg id="grade" width="100%" height="290"></svg>
+        </div>
+        <div class="two">
+          <div class="card">
+            <h3>System curve and operating point</h3>
+            <div class="cap">Energy the line needs, \(\Delta z + \Delta(\alpha\bar V^2/2g) + h_L + h_m\), and energy available, \((p_1-p_2)/\rho g + h_p\), versus Q.</div>
+            <div class="legend"><span><i style="border-color:var(--s1)"></i>required by the line</span><span><i style="border-color:var(--s2)"></i>available</span></div>
+            <svg id="sys" width="100%" height="290"></svg>
+          </div>
+          <div class="card">
+            <h3>Moody diagram</h3>
+            <div class="cap">Colebrook curves for several \(\varepsilon/D\) (labelled at right) and the laminar line. Dots: each segment's operating point.</div>
+            <svg id="moody" width="100%" height="290"></svg>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Segment results (major losses)</h3>
+          <div class="tablewrap"><table class="res" id="segres"></table></div>
+        </div>
+        <div class="card">
+          <h3>Components (minor losses)</h3>
+          <div class="tablewrap"><table class="res" id="minres"></table></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== THEORY ===================== -->
+  <section class="block" id="theory">
+    <h2>The head-loss equation</h2>
+    <div class="theory">
+      <div>
+        <h3>Energy equation from point 1 to point 2</h3>
+        <div class="eq">\[ \frac{p_1}{\rho g} + \alpha_1\frac{\bar V_1^{2}}{2g} + z_1 + h_p
+          \;=\; \frac{p_2}{\rho g} + \alpha_2\frac{\bar V_2^{2}}{2g} + z_2 + h_L + h_m \]</div>
+        <p>Every term is an energy per unit weight of fluid, measured in metres of fluid (a <em>head</em>).
+          Without viscosity (and without a pump) this reduces to Bernoulli's equation; the two loss terms
+          account for the energy dissipated by viscous forces.</p>
+        <table class="terms">
+          <tr><td>\(p/\rho g\)</td><td>pressure head (gauge pressures are used on this page)</td></tr>
+          <tr><td>\(\alpha\bar V^2/2g\)</td><td>velocity head; \(\bar V = Q/A\) is the average velocity and \(\alpha\) the kinetic-energy
+            factor correcting for the non-uniform profile (\(\alpha = 2\) for the laminar parabola, \(\alpha \approx 1\) for blunt turbulent profiles)</td></tr>
+          <tr><td>\(z\)</td><td>elevation head (height above point 1)</td></tr>
+          <tr><td>\(h_p\)</td><td>head added by a pump</td></tr>
+          <tr><td>\(h_L\)</td><td><b>major loss</b>: viscous losses along the straight pipes</td></tr>
+          <tr><td>\(h_m\)</td><td><b>minor loss</b>: losses at components (bends, valves, joints, area changes)</td></tr>
+        </table>
+
+        <h3 style="margin-top:20px">Total head loss for pipes in series</h3>
+        <div class="eq">\[ h_L + h_m \;=\; \sum_{i=1}^{N} f_i\,\frac{L_i}{D_i}\,\frac{\bar V_i^{2}}{2g}
+          \;+\; \sum_{j} K_{L,j}\,\frac{\bar V_j^{2}}{2g},
+          \qquad \bar V_i = \frac{4Q}{\pi D_i^{2}} \]</div>
+        <p>For incompressible flow the same \(Q\) passes through every segment, and the losses simply add:
+          sum the friction loss of every straight length and the \(K_L\bar V^2/2g\) of every component (each red
+          &lowast; in the schematic).</p>
+
+        <h3 style="margin-top:20px">Pump</h3>
+        <div class="eq">\[ h_p = H_s\left[1-\left(\frac{Q}{Q_{\max}}\right)^{2}\right], \qquad
+          \dot W_{\text{fluid}} = \rho g Q\, h_p \]</div>
+        <p>A simple pump curve: shut-off head \(H_s\) at zero flow, falling to zero at the free-delivery flow \(Q_{\max}\).
+          The operating point is where the energy the line needs equals the energy available (see the system-curve plot).</p>
+      </div>
+      <div>
+        <h3>Major loss and the friction factor</h3>
+        <div class="eq">\[ f = \frac{(-\Delta p)}{\left(\frac{L}{D}\right)\left(\frac12\rho\bar V^{2}\right)}
+          = \Phi\!\left(Re, \frac{\varepsilon}{D}\right), \qquad Re = \frac{\rho \bar V D}{\mu} \]</div>
+        <table class="terms">
+          <tr><td>Laminar, \(Re \le 2300\)</td><td>\(f = 64/Re\) (exact, from the Hagen&ndash;Poiseuille solution; independent of roughness)</td></tr>
+          <tr><td>Turbulent, \(Re \ge 4000\)</td><td>Colebrook equation (what the Moody diagram plots):
+            \[ \frac{1}{\sqrt f} = -2\log_{10}\!\left(\frac{\varepsilon/D}{3.7} + \frac{2.51}{Re\sqrt f}\right) \]</td></tr>
+          <tr><td>Transitional</td><td>\(2300 &lt; Re &lt; 4000\): the flow may be either; the simulator interpolates between the two and flags it</td></tr>
+        </table>
+        <p>\(\varepsilon\) is the height of the wall asperities. Rougher walls and lower \(Re\) give larger \(f\);
+          at high \(Re\) a rough pipe becomes <em>fully rough</em> and \(f\) depends on \(\varepsilon/D\) only.</p>
+
+        <h3 style="margin-top:20px">Minor losses</h3>
+        <div class="eq">\[ h_{m} = K_L\,\frac{\bar V^{2}}{2g}, \qquad K_L = \Phi_L(\text{geometry}, Re) \]</div>
+        <table class="ktab">
+          <tr><td>90&deg; elbow, regular: flanged / threaded</td><td>0.3 / 1.5</td></tr>
+          <tr><td>90&deg; elbow, long radius: flanged / threaded</td><td>0.2 / 0.7</td></tr>
+          <tr><td>180&deg; return bend: flanged / threaded</td><td>0.2 / 1.5</td></tr>
+          <tr><td>Gate valve: open / &frac12; closed / &frac34; closed</td><td>0.15 / 2.1 / 17</td></tr>
+          <tr><td>Globe valve, open; ball valve, open</td><td>10; 0.05</td></tr>
+          <tr><td>Sudden expansion (based on upstream \(\bar V\))</td><td>\((1 - A_1/A_2)^2\)</td></tr>
+          <tr><td>Sudden contraction (based on downstream \(\bar V\))</td><td>\(\approx 0.42\,(1 - D_2^2/D_1^2)\)</td></tr>
+        </table>
+        <p class="hint">Values from Table 8.2 of the notes; the contraction estimate is a standard textbook approximation.</p>
+
+        <h3 style="margin-top:18px">Assumptions in this simulator</h3>
+        <ul class="assume">
+          <li>Steady, incompressible flow; every segment treated as fully developed (entrance lengths ignored).</li>
+          <li>Points 1 and 2 are inside the pipe at the two ends; no entrance or exit loss is added.</li>
+          <li>A bend's \(K_L\) uses the velocity of the segment just upstream of it.</li>
+          <li>Energy grade line \(\text{EGL} = p/\rho g + \alpha\bar V^2/2g + z\); hydraulic grade line \(\text{HGL} = p/\rho g + z\).</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== HAND CALC ===================== -->
+  <section class="block hidden" id="hand">
+    <h2>How to do this analysis by hand?</h2>
+    <div class="proc">
+      <div><b>Flow rate given &rarr; find the pressure</b> (direct)
+        <ol><li>Velocity in each segment, \(\bar V = 4Q/\pi D^2\).</li><li>\(Re\) and \(\varepsilon/D\) for each segment.</li>
+          <li>Friction factor from the Moody diagram (or Colebrook).</li><li>Major losses \(f(L/D)\bar V^2/2g\).</li>
+          <li>Minor losses \(K_L\bar V^2/2g\) at every component.</li><li>Pump head from its curve at \(Q\).</li>
+          <li>Solve the energy equation for the unknown pressure.</li></ol></div>
+      <div><b>Pressures given &rarr; find the flow rate</b> (iterative)
+        <ol><li>\(\bar V\) is unknown, so \(Re\) and \(f\) are unknown.</li><li>Guess \(f\) (the fully rough value from the Moody diagram is a good start).</li>
+          <li>With \(f\) fixed every term is \(\propto Q^2\): solve the energy equation for \(Q\).</li>
+          <li>Compute the new \(Re\), read a new \(f\).</li><li>Repeat until \(Q\) stops changing (usually 2&ndash;4 passes for turbulent flow).</li>
+          <li>Finish as in the direct case and check the energy balance.</li></ol></div>
+    </div>
+    <h3>Worked solution with the current settings</h3>
+    <p class="hint" style="margin:-4px 0 12px">Updates every time the simulator re-runs. Try it yourself first, then compare.</p>
+    <ol class="steps" id="steps"></ol>
+  </section>
+
+  <!-- ===================== CODE ===================== -->
+  <section class="block hidden" id="code">
+    <h2>Python code</h2>
+    <p class="lede" style="margin-bottom:8px">This is the complete script that runs in your browser through Pyodide. It is identical to the
+      downloadable file and also runs on its own (<code>python pipe_head_loss.py</code> prints a worked example).</p>
+    <div class="row"><button class="btn" id="dl">Download pipe_head_loss.py</button><button class="btn" id="copy">Copy</button></div>
+    <pre class="code" id="codeView"></pre>
+  </section>
+  <footer>Python runs in your browser via Pyodide.</footer>
+</main>
+
+<script type="text/x-python" id="pysrc">"""
+pipe_head_loss.py
+=================
+
+Head-loss analysis of a single pipe line with bends, a valve and an optional
+pump -- the "bent pipe" (single pipe problem) example from the notes on
+pipe flows.
+
+This file is an exact copy of the Python code that runs inside the companion
+web page (pipe_head_loss_simulator.html) through Pyodide. It can also be run
+on its own:
+
+    python pipe_head_loss.py            # prints a worked example report
+
+Requirements: numpy, scipy (both are available in Pyodide).
+
+
+1. Physical model
+-----------------
+The line is a chain of N straight segments joined by N-1 junctions. Each
+segment i has a length L_i, a diameter D_i, a wall roughness eps_i and a
+direction (right / up / down / left). Point 1 is the inlet of segment 1 and
+point 2 is the outlet of segment N. Steady, incompressible flow is assumed,
+so the volume flow rate Q is the same in every segment (pipes in series).
+
+Energy equation between point 1 and point 2 (heads in metres of fluid):
+
+    p1/(rho g) + alpha1 V1^2/(2g) + z1 + h_p
+        = p2/(rho g) + alpha2 V2^2/(2g) + z2 + h_L + h_m
+
+    h_L = sum_i  f_i (L_i/D_i) V_i^2/(2g)          major (friction) losses
+    h_m = sum_j  K_j V_j^2/(2g)                    minor (fitting) losses
+    h_p = H_s [1 - (Q/Q_max)^2]                    pump head (if present)
+
+Friction factor f = Phi(Re, eps/D):
+
+    laminar      Re <= 2300       f = 64/Re
+    turbulent    Re >= 4000       Colebrook:
+                 1/sqrt(f) = -2 log10( (eps/D)/3.7 + 2.51/(Re sqrt(f)) )
+    transitional 2300 < Re < 4000 linear interpolation in Re between the
+                 laminar value at 2300 and the Colebrook value at 4000
+                 (the flow is physically uncertain here -- flagged).
+
+Minor-loss coefficients K (Table 8.2 values reproduced in the notes):
+
+    90 deg elbow  : regular flanged 0.3, regular threaded 1.5,
+                    long-radius flanged 0.2, long-radius threaded 0.7
+    180 deg return: flanged 0.2, threaded 1.5
+    valves        : globe (open) 10, angle (open) 2, gate (open) 0.15,
+                    gate 1/4 closed 0.26, gate 1/2 closed 2.1,
+                    gate 3/4 closed 17, swing check (forward) 2,
+                    ball (open) 0.05, ball 1/3 closed 5.5, ball 2/3 closed 210
+
+Diameter changes at a junction add an area-change loss:
+
+    sudden expansion   K = (1 - A_up/A_down)^2       (based on V_up; notes)
+    sudden contraction K = 0.42 (1 - (D_down/D_up)^2) (based on V_down;
+                       standard textbook approximation, not in the notes)
+
+A bend at a junction uses the velocity of the upstream segment. The pump
+sits 25 % and the valve 65 % of the way along their chosen segments (this
+only affects where the jumps appear in the grade lines, not the totals).
+
+Kinetic-energy correction factors alpha: either 1 everywhere (the usual
+assumption for turbulent flow, as in the notes) or "auto": 2 for a laminar
+end segment (parabolic profile) and 1 otherwise.
+
+
+2. Two ways of posing the problem
+---------------------------------
+mode = "flow"     : Q and p2 are given  -> find the required inlet p1
+                    (direct calculation, no iteration).
+mode = "pressure" : p1 and p2 are given -> find Q.
+                    f depends on Re which depends on Q, so this is solved
+                    iteratively (scipy.optimize.brentq on the energy
+                    residual). The page also shows the classic hand
+                    iteration: freeze f, solve the energy equation for Q,
+                    update Re and f, repeat.
+
+Pressures are gauge pressures (Pa) relative to atmosphere; p_atm is used
+only for the cavitation check (absolute pressure vs vapour pressure).
+
+
+3. Code layout
+--------------
+FLUIDS, MATERIALS, ELBOWS, RETURN_BENDS, VALVES   property tables
+friction_factor()        f(Re, eps/D) and flow regime
+colebrook_iterations()   fixed-point Colebrook iterates (for "by hand")
+build_geometry()         node coordinates, elevations, junction fittings
+analyze_at_flow()        every loss, head and pressure for a given Q
+solve_for_flow()         pressure-specified problem -> Q
+hand_iteration()         frozen-f iteration used in the hand-calc panel
+system_curves()          energy required by the line vs energy supplied
+moody_background()       Moody-diagram curves for plotting
+hand_calc_steps()        step-by-step worked solution with current numbers
+tables_json()            property tables for the web page menus
+run_case(json_string)    single entry point used by the web page
+"""
+
+import json
+import math
+import sys
+
+import numpy as np
+from scipy.optimize import brentq
+
+G = 9.81            # gravitational acceleration, m/s^2
+P_ATM = 101325.0    # atmospheric pressure, Pa (for the cavitation check)
+RE_LAM = 2300.0     # upper limit of laminar flow
+RE_TURB = 4000.0    # lower limit of fully turbulent flow
+PUMP_POS = 0.25     # pump sits 25 % of the way along its segment
+VALVE_POS = 0.65    # valve sits 65 % of the way along its segment
+
+# --------------------------------------------------------------------------
+# Property tables
+# --------------------------------------------------------------------------
+# rho [kg/m^3], mu [Pa s], pv = vapour pressure [Pa, absolute]
+FLUIDS = {
+    "water20": {"name": "Water, 20 C", "rho": 998.2, "mu": 1.002e-3, "pv": 2339.0},
+    "water60": {"name": "Water, 60 C", "rho": 983.2, "mu": 4.665e-4, "pv": 19940.0},
+    "sae30":   {"name": "SAE 30 oil, 15.6 C", "rho": 912.6, "mu": 0.38, "pv": 0.0},
+    "glycerin": {"name": "Glycerin, 20 C", "rho": 1260.0, "mu": 1.50, "pv": 0.0},
+}
+
+# Equivalent roughness eps [mm] (Moody-diagram legend in the notes)
+MATERIALS = {
+    "concrete_coarse": ("Concrete, coarse", 0.25),
+    "concrete_smooth": ("Concrete, new smooth", 0.025),
+    "drawn_tubing":    ("Drawn tubing", 0.0025),
+    "glass_plastic":   ("Glass, plastic, Perspex", 0.0025),
+    "cast_iron":       ("Iron, cast", 0.15),
+    "sewer_old":       ("Sewers, old", 3.0),
+    "steel_mortar":    ("Steel, mortar lined", 0.1),
+    "steel_rusted":    ("Steel, rusted", 0.5),
+    "steel_forged":    ("Steel, structural or forged", 0.025),
+    "water_mains_old": ("Water mains, old", 1.0),
+    "smooth":          ("Hydraulically smooth", 0.0),
+}
+
+# 90-degree elbows: K values (Table 8.2)
+ELBOWS = {
+    "regular_flanged":  ("Regular 90 deg, flanged", 0.3),
+    "regular_threaded": ("Regular 90 deg, threaded", 1.5),
+    "long_flanged":     ("Long radius 90 deg, flanged", 0.2),
+    "long_threaded":    ("Long radius 90 deg, threaded", 0.7),
+}
+
+# 180-degree return bends (used when the line doubles back on itself)
+RETURN_BENDS = {"flanged": ("180 deg return bend, flanged", 0.2),
+                "threaded": ("180 deg return bend, threaded", 1.5)}
+
+VALVES = {
+    "none":          ("No valve", 0.0),
+    "globe_open":    ("Globe, fully open", 10.0),
+    "angle_open":    ("Angle, fully open", 2.0),
+    "gate_open":     ("Gate, fully open", 0.15),
+    "gate_quarter":  ("Gate, 1/4 closed", 0.26),
+    "gate_half":     ("Gate, 1/2 closed", 2.1),
+    "gate_3quarter": ("Gate, 3/4 closed", 17.0),
+    "swing_check":   ("Swing check, forward flow", 2.0),
+    "ball_open":     ("Ball, fully open", 0.05),
+    "ball_third":    ("Ball, 1/3 closed", 5.5),
+    "ball_2third":   ("Ball, 2/3 closed", 210.0),
+}
+
+DIRECTIONS = {"right": (1.0, 0.0), "up": (0.0, 1.0),
+              "left": (-1.0, 0.0), "down": (0.0, -1.0)}
+
+
+# --------------------------------------------------------------------------
+# Friction factor
+# --------------------------------------------------------------------------
+def colebrook(Re, rel_rough):
+    """Solve the Colebrook equation for f with scipy's brentq.
+
+    Unknown x = 1/sqrt(f); residual g(x) = x + 2 log10(eps/D/3.7 + 2.51 x/Re).
+    """
+    def g(x):
+        return x + 2.0 * math.log10(rel_rough / 3.7 + 2.51 * x / Re)
+    x = brentq(g, 0.5, 60.0, xtol=1e-12)
+    return 1.0 / x**2
+
+
+def friction_factor(Re, rel_rough):
+    """Darcy friction factor f(Re, eps/D) and a regime label.
+
+    Returns (f, regime) with regime in {"laminar", "transitional",
+    "turbulent", "no flow"}.
+    """
+    if Re <= 0.0:
+        return float("nan"), "no flow"
+    if Re <= RE_LAM:
+        return 64.0 / Re, "laminar"
+    if Re >= RE_TURB:
+        return colebrook(Re, rel_rough), "turbulent"
+    # transitional: blend linearly between the two bounding values
+    f_lam = 64.0 / RE_LAM
+    f_turb = colebrook(RE_TURB, rel_rough)
+    w = (Re - RE_LAM) / (RE_TURB - RE_LAM)
+    return (1.0 - w) * f_lam + w * f_turb, "transitional"
+
+
+def colebrook_iterations(Re, rel_rough, n_iter=6):
+    """Fixed-point iterates of Colebrook, as one would do by hand.
+
+    Start from the fully rough value 1/sqrt(f0) = -2 log10(eps/D/3.7)
+    (or f0 = 0.02 for a smooth pipe) and repeat
+    1/sqrt(f_{k+1}) = -2 log10(eps/D/3.7 + 2.51/(Re sqrt(f_k))).
+    """
+    if rel_rough > 0:
+        f = (-2.0 * math.log10(rel_rough / 3.7)) ** -2
+    else:
+        f = 0.02
+    out = [f]
+    for _ in range(n_iter):
+        x = -2.0 * math.log10(rel_rough / 3.7 + 2.51 / (Re * math.sqrt(f)))
+        f = 1.0 / x**2
+        out.append(f)
+    return out
+
+
+# --------------------------------------------------------------------------
+# Geometry and fittings
+# --------------------------------------------------------------------------
+def _turn_angle(d1, d2):
+    """Angle (deg) between two segment directions: 0, 90 or 180."""
+    a = DIRECTIONS[d1]
+    b = DIRECTIONS[d2]
+    dot = a[0] * b[0] + a[1] * b[1]
+    return float(round(math.degrees(math.acos(max(-1.0, min(1.0, dot))))))
+
+
+def build_geometry(cfg):
+    """Node coordinates, cumulative distance and junction fittings.
+
+    Returns a dict with
+      nodes  : list of (x, z) at segment ends (N+1 points; z is elevation)
+      s_nodes: distance along the pipe axis at each node
+      junctions: list of fittings between segment j and j+1, each a list of
+                 {"name", "K", "ref_seg"} where ref_seg is the segment whose
+                 velocity the coefficient is based on.
+    """
+    segs = cfg["segments"]
+    x, z, s = 0.0, 0.0, 0.0
+    nodes = [(x, z)]
+    s_nodes = [0.0]
+    for sg in segs:
+        dx, dz = DIRECTIONS[sg["dir"]]
+        x += dx * sg["L"]
+        z += dz * sg["L"]
+        s += sg["L"]
+        nodes.append((x, z))
+        s_nodes.append(s)
+
+    elbow_name, elbow_K = ELBOWS[cfg["elbow"]]
+    joint = "flanged" if cfg["elbow"].endswith("flanged") else "threaded"
+    rb_name, rb_K = RETURN_BENDS[joint]
+
+    junctions = []
+    for j in range(len(segs) - 1):
+        a, b = segs[j], segs[j + 1]
+        items = []
+        ang = _turn_angle(a["dir"], b["dir"])
+        if ang == 90.0:
+            items.append({"name": elbow_name, "K": elbow_K, "ref_seg": j})
+        elif ang == 180.0:
+            items.append({"name": rb_name, "K": rb_K, "ref_seg": j})
+        Du, Dd = a["D"], b["D"]
+        if Dd > Du * 1.0001:
+            K = (1.0 - (Du / Dd) ** 2) ** 2
+            items.append({"name": "Sudden expansion", "K": K, "ref_seg": j})
+        elif Dd < Du * 0.9999:
+            K = 0.42 * (1.0 - (Dd / Du) ** 2)
+            items.append({"name": "Sudden contraction", "K": K, "ref_seg": j + 1})
+        junctions.append(items)
+    return {"nodes": nodes, "s_nodes": s_nodes, "junctions": junctions}
+
+
+def pump_head(cfg, Q):
+    """Pump head h_p = H_s (1 - (Q/Q_max)^2); zero if no pump."""
+    p = cfg.get("pump")
+    if not p or not p.get("on"):
+        return 0.0
+    return p["Hs"] * (1.0 - (Q / p["Qmax"]) ** 2)
+
+
+def _alpha(cfg, regime):
+    if cfg.get("alpha_mode") == "auto" and regime == "laminar":
+        return 2.0
+    return 1.0
+
+
+# --------------------------------------------------------------------------
+# Core analysis for a given flow rate
+# --------------------------------------------------------------------------
+def analyze_at_flow(cfg, Q, p1=None, p2=None):
+    """Complete head budget for flow rate Q [m^3/s].
+
+    Exactly one of p1, p2 must be given (gauge, Pa); the other one follows
+    from the energy equation. Returns a dict with per-segment data, the list
+    of minor losses, totals, and the energy / hydraulic grade lines.
+    """
+    rho, mu = cfg["fluid"]["rho"], cfg["fluid"]["mu"]
+    geo = build_geometry(cfg)
+    segs = cfg["segments"]
+    n = len(segs)
+
+    seg_out = []
+    for i, sg in enumerate(segs):
+        D, L, eps = sg["D"], sg["L"], sg["eps"]
+        A = math.pi * D**2 / 4.0
+        V = Q / A
+        Re = rho * V * D / mu
+        rel = eps / D
+        f, regime = friction_factor(Re, rel)
+        vh = V**2 / (2.0 * G)
+        hf = f * (L / D) * vh if Q > 0 else 0.0
+        seg_out.append({"i": i + 1, "D": D, "L": L, "eps": eps, "A": A, "V": V,
+                        "Re": Re, "rel": rel, "f": f, "regime": regime,
+                        "vhead": vh, "hf": hf, "dir": sg["dir"]})
+
+    # minor losses: junction fittings and the valve
+    minors = []
+    for j, items in enumerate(geo["junctions"]):
+        for it in items:
+            sref = seg_out[it["ref_seg"]]
+            minors.append({"name": it["name"], "K": it["K"],
+                           "where": "junction %d-%d" % (j + 1, j + 2),
+                           "s": geo["s_nodes"][j + 1], "ref_seg": it["ref_seg"] + 1,
+                           "vhead": sref["vhead"], "h": it["K"] * sref["vhead"]})
+    valve = cfg.get("valve", {"type": "none"})
+    if valve.get("type", "none") != "none":
+        k = int(valve["seg"]) - 1
+        vname, vK = VALVES[valve["type"]]
+        sref = seg_out[k]
+        minors.append({"name": "Valve: " + vname, "K": vK,
+                       "where": "segment %d" % (k + 1),
+                       "s": geo["s_nodes"][k] + VALVE_POS * segs[k]["L"],
+                       "ref_seg": k + 1, "vhead": sref["vhead"],
+                       "h": vK * sref["vhead"]})
+
+    hL = sum(s["hf"] for s in seg_out)
+    hm = sum(m["h"] for m in minors)
+    hp = pump_head(cfg, Q)
+    z1, z2 = geo["nodes"][0][1], geo["nodes"][-1][1]
+    a1 = _alpha(cfg, seg_out[0]["regime"])
+    a2 = _alpha(cfg, seg_out[-1]["regime"])
+    v1h, v2h = seg_out[0]["vhead"], seg_out[-1]["vhead"]
+
+    # energy equation: p1/rg + a1 v1h + z1 + hp = p2/rg + a2 v2h + z2 + hL + hm
+    rg = rho * G
+    if p1 is None:
+        p1 = rg * (p2 / rg + a2 * v2h + z2 + hL + hm - hp - a1 * v1h - z1)
+    else:
+        p2 = rg * (p1 / rg + a1 * v1h + z1 + hp - a2 * v2h - z2 - hL - hm)
+
+    grade = _grade_lines(cfg, geo, seg_out, minors, p1, a1, hp)
+
+    return {"Q": Q, "p1": p1, "p2": p2, "z1": z1, "z2": z2,
+            "alpha1": a1, "alpha2": a2, "v1head": v1h, "v2head": v2h,
+            "hL": hL, "hm": hm, "hp": hp, "segments": seg_out,
+            "minors": minors, "geometry": geo, "grade": grade,
+            "pump_power": rho * G * Q * hp}
+
+
+def _grade_lines(cfg, geo, seg_out, minors, p1, a1, hp):
+    """Energy grade line (EGL) and hydraulic grade line (HGL) vs distance.
+
+    EGL = p/(rho g) + alpha V^2/(2g) + z ; HGL = p/(rho g) + z.
+    Friction losses decrease the EGL linearly along each segment; minor
+    losses and the pump appear as jumps at their locations.
+    """
+    rho = cfg["fluid"]["rho"]
+    rg = rho * G
+    segs = cfg["segments"]
+    pump = cfg.get("pump") or {}
+    pump_seg = int(pump["seg"]) - 1 if pump.get("on") else -1
+
+    events = {}   # segment index -> list of (s_local, dH, label)
+    for m in minors:
+        if m["where"].startswith("junction"):
+            k = int(m["where"].split()[1].split("-")[0]) - 1   # end of seg k
+            events.setdefault(k, []).append((segs[k]["L"], -m["h"], m["name"]))
+        else:
+            k = m["ref_seg"] - 1
+            events.setdefault(k, []).append((VALVE_POS * segs[k]["L"], -m["h"], m["name"]))
+    if pump_seg >= 0:
+        events.setdefault(pump_seg, []).append((PUMP_POS * segs[pump_seg]["L"], hp, "Pump"))
+
+    s_list, egl, hgl, zl, pl = [], [], [], [], []
+    H = p1 / rg + a1 * seg_out[0]["vhead"] + geo["nodes"][0][1]
+    s0 = 0.0
+    for k, so in enumerate(seg_out):
+        L = so["L"]
+        a = _alpha(cfg, so["regime"])
+        vh = so["vhead"]
+        (xa, za), (xb, zb) = geo["nodes"][k], geo["nodes"][k + 1]
+        slope = so["hf"] / L if L > 0 else 0.0
+        ev = sorted(events.get(k, []), key=lambda e: e[0])
+        # break points inside the segment
+        pts = [0.0] + [e[0] for e in ev] + [L]
+        pts = sorted(set(pts))
+        H_seg = H
+        for sl in pts:
+            # value just before the event, then apply events at sl
+            Hb = H_seg - slope * sl
+            z = za + (zb - za) * (sl / L if L > 0 else 0.0)
+            for val in (Hb,):
+                s_list.append(s0 + sl)
+                egl.append(val)
+                hgl.append(val - a * vh)
+                zl.append(z)
+                pl.append(rg * (val - a * vh - z))
+            jumped = False
+            for e in ev:
+                if abs(e[0] - sl) < 1e-12:
+                    H_seg += e[1]
+                    jumped = True
+            if jumped:
+                Ha = H_seg - slope * sl
+                s_list.append(s0 + sl)
+                egl.append(Ha)
+                hgl.append(Ha - a * vh)
+                zl.append(z)
+                pl.append(rg * (Ha - a * vh - z))
+        H = H_seg - slope * L
+        s0 += L
+    return {"s": s_list, "egl": egl, "hgl": hgl, "z": zl, "p": pl}
+
+
+# --------------------------------------------------------------------------
+# Pressure-specified problem: solve for Q
+# --------------------------------------------------------------------------
+def _residual(cfg, Q, p1, p2):
+    """Energy surplus at the outlet: computed p2 minus required p2 (in m)."""
+    r = analyze_at_flow(cfg, Q, p1=p1)
+    return (r["p2"] - p2) / (cfg["fluid"]["rho"] * G)
+
+
+def solve_for_flow(cfg, p1, p2):
+    """Find Q such that the energy equation holds for given p1, p2.
+
+    Returns (Q, info). Q = 0 is returned if the available head at zero flow
+    is not positive (the line cannot push fluid from 1 to 2).
+    """
+    Qtiny = 1e-12
+    r0 = _residual(cfg, Qtiny, p1, p2)
+    if r0 <= 0.0:
+        return 0.0, {"status": "no forward flow", "residual_at_zero": r0}
+    Qhi = 1e-4
+    while _residual(cfg, Qhi, p1, p2) > 0.0:
+        Qhi *= 2.0
+        if Qhi > 1e3:
+            raise RuntimeError("could not bracket the flow rate")
+    Q = brentq(lambda q: _residual(cfg, q, p1, p2), Qtiny, Qhi, xtol=1e-14, rtol=1e-12)
+    return Q, {"status": "ok", "residual_at_zero": r0}
+
+
+def hand_iteration(cfg, p1, p2, n_max=20, tol=1e-5):
+    """Classic hand iteration for the pressure-specified problem.
+
+    With every f frozen, all heads scale with Q^2, so the energy equation
+    reads  dH0 = C Q^2  with
+        dH0 = (p1 - p2)/(rho g) + z1 - z2 + H_s
+        C   = sum f L/(D 2g A^2) + sum K/(2g A_ref^2)
+              + (alpha2/A_N^2 - alpha1/A_1^2)/(2g) + H_s/Q_max^2
+    Solve Q = sqrt(dH0 / C), update Re and f, repeat.
+    """
+    rho, mu = cfg["fluid"]["rho"], cfg["fluid"]["mu"]
+    segs = cfg["segments"]
+    geo = build_geometry(cfg)
+    z1, z2 = geo["nodes"][0][1], geo["nodes"][-1][1]
+    pump = cfg.get("pump") or {}
+    Hs = pump["Hs"] if pump.get("on") else 0.0
+    dH0 = (p1 - p2) / (rho * G) + z1 - z2 + Hs
+    if dH0 <= 0:
+        return []
+    A = [math.pi * s["D"] ** 2 / 4 for s in segs]
+    # minor-loss coefficient sum referred to each fitting's own area
+    probe = analyze_at_flow(cfg, 1e-3, p2=0.0)
+    Kterm = sum(m["K"] / (2 * G * A[m["ref_seg"] - 1] ** 2) for m in probe["minors"])
+    # initial guess: fully rough (or 0.02 if smooth)
+    f = []
+    for s in segs:
+        rel = s["eps"] / s["D"]
+        f.append((-2 * math.log10(rel / 3.7)) ** -2 if rel > 0 else 0.02)
+    reg = ["turbulent"] * len(segs)
+    rows = []
+    Q_old = None
+    for it in range(1, n_max + 1):
+        a1 = _alpha(cfg, reg[0])
+        a2 = _alpha(cfg, reg[-1])
+        C = sum(fi * s["L"] / (s["D"] * 2 * G * Ai**2) for fi, s, Ai in zip(f, segs, A))
+        C += Kterm + (a2 / A[-1] ** 2 - a1 / A[0] ** 2) / (2 * G)
+        if pump.get("on"):
+            C += Hs / pump["Qmax"] ** 2
+        Q = math.sqrt(dH0 / C) if C > 0 else float("nan")
+        Re = [rho * (Q / Ai) * s["D"] / mu for Ai, s in zip(A, segs)]
+        rows.append({"it": it, "f_used": list(f), "C": C, "Q": Q, "Re": Re})
+        new = [friction_factor(r, s["eps"] / s["D"]) for r, s in zip(Re, segs)]
+        f = [x[0] for x in new]
+        reg = [x[1] for x in new]
+        if Q_old is not None and abs(Q - Q_old) <= tol * Q:
+            break
+        Q_old = Q
+    return rows
+
+
+# --------------------------------------------------------------------------
+# Curves for plotting
+# --------------------------------------------------------------------------
+def system_curves(cfg, Q_op, p1, p2, n=60):
+    """Energy the line needs vs energy available, as functions of Q.
+
+    required(Q)  = (z2 - z1) + (alpha2 V2^2 - alpha1 V1^2)/(2g) + h_L + h_m
+    available(Q) = (p1 - p2)/(rho g) + h_p(Q)
+    They cross at the operating point.
+    """
+    rho = cfg["fluid"]["rho"]
+    Qmax = max(Q_op * 1.8, 1e-6)
+    pump = cfg.get("pump") or {}
+    if pump.get("on"):
+        Qmax = max(Qmax, pump["Qmax"] * 1.05)
+    Qs = np.linspace(0.0, Qmax, n)
+    req, avail = [], []
+    for q in Qs:
+        qq = max(q, 1e-12)
+        r = analyze_at_flow(cfg, qq, p2=p2)
+        req.append(r["z2"] - r["z1"] + r["alpha2"] * r["v2head"]
+                   - r["alpha1"] * r["v1head"] + r["hL"] + r["hm"])
+        avail.append((p1 - p2) / (rho * G) + pump_head(cfg, qq))
+    return {"Q": Qs.tolist(), "required": req, "available": avail}
+
+
+def moody_background():
+    """Laminar line and Colebrook curves for a set of eps/D values."""
+    rels = [0.0, 1e-5, 1e-4, 5e-4, 1e-3, 2e-3, 5e-3, 0.01, 0.02, 0.05]
+    Re_t = np.logspace(math.log10(RE_TURB), 8, 50)
+    curves = [{"rel": r, "Re": Re_t.tolist(),
+               "f": [colebrook(x, r) for x in Re_t]} for r in rels]
+    Re_l = np.logspace(math.log10(600), math.log10(RE_LAM), 10)
+    return {"laminar": {"Re": Re_l.tolist(), "f": (64.0 / Re_l).tolist()},
+            "curves": curves}
+
+
+# --------------------------------------------------------------------------
+# Step-by-step hand calculation (text for the web page)
+# --------------------------------------------------------------------------
+def _g(x, d=4):
+    """Compact number formatting for the worked solution."""
+    if x is None or (isinstance(x, float) and not math.isfinite(x)):
+        return "-"
+    if x == 0:
+        return "0"
+    ax = abs(x)
+    if ax >= 1e5 or ax < 1e-3:
+        return ("%." + str(d - 1) + "e") % x
+    return ("%." + str(d) + "g") % x
+
+
+def hand_calc_steps(cfg, res, hand_rows=None):
+    """Worked solution with the current numbers, as a list of steps.
+
+    Each step is {"title": str, "text": str, "eqs": [str, ...]}.
+    """
+    fl = cfg["fluid"]
+    rho, mu = fl["rho"], fl["mu"]
+    rg = rho * G
+    S = []
+    segs = res["segments"]
+
+    S.append({"title": "Collect the data in SI units",
+              "text": "Fluid properties, pipe data and the boundary conditions. "
+                      "Elevations follow from the segment directions (z1 = 0 at the inlet).",
+              "eqs": ["rho = %s kg/m^3,  mu = %s Pa s,  nu = mu/rho = %s m^2/s"
+                      % (_g(rho), _g(mu), _g(mu / rho))] +
+                     ["Segment %d: L = %s m, D = %s m, eps = %s m, direction %s"
+                      % (s["i"], _g(s["L"]), _g(s["D"]), _g(s["eps"] / 1.0), s["dir"])
+                      for s in segs] +
+                     ["z1 = %s m,  z2 = %s m" % (_g(res["z1"]), _g(res["z2"]))]})
+
+    if cfg["mode"] == "pressure":
+        S.append({"title": "Recognise that Q is unknown -> iterate",
+                  "text": "With p1 and p2 given, V (and so Re and f) are unknown. "
+                          "Guess f in every segment (fully rough value from the Moody "
+                          "diagram), solve the energy equation for Q, update Re and f, "
+                          "repeat until Q stops changing. With f frozen every head term "
+                          "is proportional to Q^2, so dH0 = C Q^2.",
+                  "eqs": ["dH0 = (p1 - p2)/(rho g) + z1 - z2 + H_s = %s m"
+                          % _g((cfg["p1"] - cfg["p2"]) / rg + res["z1"] - res["z2"]
+                               + ((cfg.get("pump") or {}).get("Hs", 0.0)
+                                  if (cfg.get("pump") or {}).get("on") else 0.0)),
+                          "C = sum f L/(D 2g A^2) + sum K/(2g A^2) + (alpha2/A2^2 - alpha1/A1^2)/(2g)"
+                          + (" + H_s/Q_max^2" if (cfg.get("pump") or {}).get("on") else "")] +
+                         ["iteration %d: f = [%s]  ->  C = %s s^2/m^5,  Q = sqrt(dH0/C) = %s m^3/s,  Re = [%s]"
+                          % (r["it"], ", ".join(_g(x, 3) for x in r["f_used"]), _g(r["C"]),
+                             _g(r["Q"]), ", ".join(_g(x, 3) for x in r["Re"]))
+                          for r in (hand_rows or [])] +
+                         ["Hand iteration converged to Q = %s L/s; the simulator's root "
+                          "solver (brentq on the energy residual) gives Q = %s L/s"
+                          % (_g(hand_rows[-1]["Q"] * 1e3) if hand_rows else "-",
+                             _g(res["Q"] * 1e3))]})
+
+    S.append({"title": "Average velocity in each segment",
+              "text": "Continuity for pipes in series: the same Q flows through every segment.",
+              "eqs": ["V%d = 4Q/(pi D^2) = 4(%s)/(pi (%s)^2) = %s m/s"
+                      % (s["i"], _g(res["Q"]), _g(s["D"]), _g(s["V"])) for s in segs]})
+
+    S.append({"title": "Reynolds number and flow regime",
+              "text": "Re = rho V D / mu. Laminar if Re <= 2300, turbulent if Re >= 4000.",
+              "eqs": ["Re%d = (%s)(%s)(%s)/(%s) = %s  ->  %s"
+                      % (s["i"], _g(rho), _g(s["V"]), _g(s["D"]), _g(mu), _g(s["Re"]),
+                         s["regime"]) for s in segs]})
+
+    fl_eqs = []
+    for s in segs:
+        if s["regime"] == "laminar":
+            fl_eqs.append("Segment %d: laminar  ->  f = 64/Re = 64/%s = %s"
+                          % (s["i"], _g(s["Re"]), _g(s["f"])))
+        elif s["regime"] == "turbulent":
+            its = colebrook_iterations(s["Re"], s["rel"], 4)
+            fl_eqs.append("Segment %d: eps/D = %s, Re = %s. Moody diagram read-off, then Colebrook:"
+                          % (s["i"], _g(s["rel"]), _g(s["Re"])))
+            fl_eqs.append("   1/sqrt(f) = -2 log10( (eps/D)/3.7 + 2.51/(Re sqrt(f)) )")
+            fl_eqs.append("   iterates f: " + " -> ".join(_g(x) for x in its)
+                          + "   (converged f = %s)" % _g(s["f"]))
+        elif s["regime"] == "transitional":
+            fl_eqs.append("Segment %d: transitional (Re = %s). Flow may be laminar or "
+                          "turbulent; simulator interpolates f = %s"
+                          % (s["i"], _g(s["Re"]), _g(s["f"])))
+    S.append({"title": "Friction factor f = Phi(Re, eps/D)",
+              "text": "Use the Moody diagram (or the Colebrook equation it represents).",
+              "eqs": fl_eqs})
+
+    S.append({"title": "Major (friction) losses",
+              "text": "h_L,i = f_i (L_i/D_i) V_i^2/(2g), summed over all straight segments.",
+              "eqs": ["h_L%d = %s x (%s/%s) x %s = %s m"
+                      % (s["i"], _g(s["f"]), _g(s["L"]), _g(s["D"]), _g(s["vhead"]),
+                         _g(s["hf"])) for s in segs] +
+                     ["h_L = %s m" % _g(res["hL"])]})
+
+    m_eqs = ["%s (%s): K = %s, V^2/2g of segment %d = %s m  ->  h = %s m"
+             % (m["name"], m["where"], _g(m["K"]), m["ref_seg"], _g(m["vhead"]), _g(m["h"]))
+             for m in res["minors"]]
+    if not m_eqs:
+        m_eqs = ["No fittings: h_m = 0"]
+    m_eqs.append("h_m = %s m" % _g(res["hm"]))
+    S.append({"title": "Minor losses at every component (*)",
+              "text": "h_m = sum K_L V^2/(2g). K values from Table 8.2 (bends, valves); "
+                      "diameter changes use the expansion/contraction formulas.",
+              "eqs": m_eqs})
+
+    pump = cfg.get("pump") or {}
+    if pump.get("on"):
+        S.append({"title": "Pump head at this flow rate",
+                  "text": "Read the pump curve at the operating flow rate.",
+                  "eqs": ["h_p = H_s [1 - (Q/Q_max)^2] = %s [1 - (%s/%s)^2] = %s m"
+                          % (_g(pump["Hs"]), _g(res["Q"]), _g(pump["Qmax"]), _g(res["hp"])),
+                          "Pump power delivered to fluid = rho g Q h_p = %s W"
+                          % _g(res["pump_power"])]})
+
+    if cfg["mode"] == "flow":
+        S.append({"title": "Energy equation -> required inlet pressure",
+                  "text": "Solve the energy equation for p1.",
+                  "eqs": ["p1/(rho g) = p2/(rho g) + alpha2 V2^2/2g + z2 + h_L + h_m - h_p - alpha1 V1^2/2g - z1",
+                          "p1/(rho g) = %s + %s + %s + %s + %s - %s - %s - %s = %s m"
+                          % (_g(res["p2"] / rg), _g(res["alpha2"] * res["v2head"]), _g(res["z2"]),
+                             _g(res["hL"]), _g(res["hm"]), _g(res["hp"]),
+                             _g(res["alpha1"] * res["v1head"]), _g(res["z1"]), _g(res["p1"] / rg)),
+                          "p1 = %s kPa (gauge)" % _g(res["p1"] / 1e3)]})
+    else:
+        S.append({"title": "Check the energy equation",
+                  "text": "With the converged Q both sides must balance.",
+                  "eqs": ["LHS = p1/(rho g) + alpha1 V1^2/2g + z1 + h_p = %s m"
+                          % _g(res["p1"] / rg + res["alpha1"] * res["v1head"] + res["z1"] + res["hp"]),
+                          "RHS = p2/(rho g) + alpha2 V2^2/2g + z2 + h_L + h_m = %s m"
+                          % _g(res["p2"] / rg + res["alpha2"] * res["v2head"] + res["z2"]
+                               + res["hL"] + res["hm"])]})
+
+    S.append({"title": "Sanity checks",
+              "text": "Look at the share of each loss and at the lowest pressure in the line.",
+              "eqs": ["major / minor split: %s %% / %s %%"
+                      % (_g(100 * res["hL"] / max(res["hL"] + res["hm"], 1e-30), 3),
+                         _g(100 * res["hm"] / max(res["hL"] + res["hm"], 1e-30), 3)),
+                      "lowest gauge pressure along the line = %s kPa"
+                      % _g(min(res["grade"]["p"]) / 1e3)]})
+    return S
+
+
+# --------------------------------------------------------------------------
+# Entry point used by the web page
+# --------------------------------------------------------------------------
+def _clean(obj):
+    """Make results JSON-safe (NaN/inf -> None, numpy -> python)."""
+    if isinstance(obj, dict):
+        return {k: _clean(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_clean(v) for v in obj]
+    if isinstance(obj, (np.floating, float)):
+        x = float(obj)
+        return x if math.isfinite(x) else None
+    if isinstance(obj, np.integer):
+        return int(obj)
+    return obj
+
+
+def tables_json():
+    """Property tables as JSON, used by the web page to fill its menus."""
+    return json.dumps({"fluids": FLUIDS, "materials": MATERIALS,
+                       "elbows": ELBOWS, "valves": VALVES})
+
+
+def run_case(cfg_json):
+    """Run one case. Input/output are JSON strings (SI units throughout).
+
+    Input keys: fluid{rho,mu,pv}, segments[{dir,L,D,eps}], elbow, valve{type,seg},
+    pump{on,seg,Hs,Qmax}, alpha_mode ("one"|"auto"), mode ("flow"|"pressure"),
+    Q (flow mode), p1 (pressure mode), p2.
+    """
+    cfg = json.loads(cfg_json)
+    warnings = []
+    if cfg["mode"] == "flow":
+        Q = cfg["Q"]
+        res = analyze_at_flow(cfg, Q, p2=cfg["p2"])
+        cfg["p1"] = res["p1"]
+        hand_rows = None
+    else:
+        Q, info = solve_for_flow(cfg, cfg["p1"], cfg["p2"])
+        if info["status"] != "ok":
+            warnings.append("No forward flow: the available head at zero flow, "
+                            "(p1 - p2)/(rho g) + z1 - z2 + H_s = %.3g m, is not positive."
+                            % info["residual_at_zero"])
+            return json.dumps(_clean({"ok": False, "warnings": warnings,
+                                      "geometry": build_geometry(cfg)}))
+        res = analyze_at_flow(cfg, Q, p1=cfg["p1"])
+        hand_rows = hand_iteration(cfg, cfg["p1"], cfg["p2"])
+
+    for s in res["segments"]:
+        if s["regime"] == "transitional":
+            warnings.append("Segment %d is transitional (Re = %.0f): f is interpolated "
+                            "and uncertain." % (s["i"], s["Re"]))
+        if s["rel"] > 0.05:
+            warnings.append("Segment %d: eps/D = %.3g is beyond the Moody-diagram range."
+                            % (s["i"], s["rel"]))
+    pump = cfg.get("pump") or {}
+    if pump.get("on") and res["Q"] > pump["Qmax"]:
+        warnings.append("Q exceeds the pump's free-delivery flow Q_max: the pump "
+                        "head is negative (it acts as a resistance).")
+    p_abs_min = min(res["grade"]["p"]) + P_ATM
+    if p_abs_min < cfg["fluid"].get("pv", 0.0):
+        warnings.append("Minimum absolute pressure (%.1f kPa) is below the vapour "
+                        "pressure: cavitation likely." % (p_abs_min / 1e3))
+    if p_abs_min < 0:
+        warnings.append("Absolute pressure becomes negative somewhere: this "
+                        "operating point is not physically attainable.")
+
+    out = {"ok": True, "warnings": warnings, "result": res,
+           "curves": system_curves(cfg, res["Q"], res["p1"], res["p2"]),
+           "moody": moody_background(),
+           "steps": hand_calc_steps(cfg, res, hand_rows)}
+    return json.dumps(_clean(out))
+
+
+# --------------------------------------------------------------------------
+# Stand-alone example (not executed inside the browser)
+# --------------------------------------------------------------------------
+def example_config():
+    """The bent pipe from the notes: right, up, right, up, right with a valve."""
+    eps = MATERIALS["steel_forged"][1] * 1e-3
+    D = 0.025
+    segs = [{"dir": d, "L": L, "D": D, "eps": eps}
+            for d, L in [("right", 3.0), ("up", 2.0), ("right", 0.6),
+                         ("up", 1.0), ("right", 2.5)]]
+    return {"fluid": FLUIDS["water20"], "segments": segs,
+            "elbow": "regular_threaded",
+            "valve": {"type": "gate_open", "seg": 5},
+            "pump": {"on": False, "seg": 1, "Hs": 20.0, "Qmax": 3e-3},
+            "alpha_mode": "one", "mode": "pressure", "p1": 250e3, "p2": 0.0}
+
+
+def _report(out):
+    if not out["ok"]:
+        print("\n".join(out["warnings"]))
+        return
+    r = out["result"]
+    print("Q = %.4f L/s   p1 = %.2f kPa   p2 = %.2f kPa (gauge)"
+          % (r["Q"] * 1e3, r["p1"] / 1e3, r["p2"] / 1e3))
+    print("h_L (major) = %.3f m   h_m (minor) = %.3f m   h_p (pump) = %.3f m"
+          % (r["hL"], r["hm"], r["hp"]))
+    for s in r["segments"]:
+        print("  seg %d: V = %.3f m/s  Re = %.0f  f = %.4f  h_L = %.3f m (%s)"
+              % (s["i"], s["V"], s["Re"], s["f"], s["hf"], s["regime"]))
+    for m in r["minors"]:
+        print("  %-36s K = %-5g h = %.3f m" % (m["name"], m["K"], m["h"]))
+    for w in out["warnings"]:
+        print("WARNING:", w)
+    print("\nBy hand:")
+    for k, st in enumerate(out["steps"], 1):
+        print("%d. %s" % (k, st["title"]))
+        for e in st["eqs"]:
+            print("     " + e)
+
+
+if __name__ == "__main__" and sys.platform != "emscripten":
+    _report(json.loads(run_case(json.dumps(example_config()))))
+</script>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const PYSRC = $("pysrc").textContent.replace(/^\n/, "");
+let py = null, runCase = null, T = null, lastOut = null;
+
+/* ---------------- number formatting ---------------- */
+function fmt(x, sig = 4) {
+  if (x === null || x === undefined || !isFinite(x)) return "–";
+  if (x === 0) return "0";
+  const a = Math.abs(x);
+  if (a >= 1e5 || a < 1e-3) { const e = x.toExponential(sig - 1).split("e"); return e[0] + "×10" + sup(+e[1]); }
+  return (+x.toPrecision(sig)).toString();
+}
+function sup(n) { const m = {"-":"⁻","0":"⁰","1":"¹","2":"²","3":"³","4":"⁴","5":"⁵","6":"⁶","7":"⁷","8":"⁸","9":"⁹"};
+  return String(n).split("").map(c => m[c]).join(""); }
+const esc = (s) => String(s).replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+
+/* ---------------- theme ---------------- */
+// SVG attributes get concrete colours from the current theme's CSS tokens
+function cssv(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function resolveVars(str) { return str.replace(/var\((--[\w-]+)\)/g, (_, n) => cssv(n) || "currentColor"); }
+function setTheme(t) {
+  document.documentElement.setAttribute("data-theme", t);
+  $("btnTheme").textContent = t === "dark" ? "Light mode" : "Dark mode";
+  try { localStorage.setItem("pipeflow-theme", t); } catch (e) {}
+  if (lastOut) render(lastOut.out, lastOut.cfg);
+}
+$("btnTheme").addEventListener("click", () => setTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark"));
+try { const t = localStorage.getItem("pipeflow-theme"); if (t === "light" || t === "dark") setTheme(t); } catch (e) {}
+
+/* ---------------- tooltip ---------------- */
+const tip = $("tip");
+function showTip(html, ev) { tip.innerHTML = html; tip.style.display = "block"; moveTip(ev); }
+function moveTip(ev) { const w = tip.offsetWidth, h = tip.offsetHeight; let x = ev.clientX + 14, y = ev.clientY + 14;
+  if (x + w > innerWidth - 8) x = ev.clientX - w - 14; if (y + h > innerHeight - 8) y = ev.clientY - h - 14;
+  tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hideTip() { tip.style.display = "none"; }
+
+/* ---------------- UI state ---------------- */
+const DIRS = [["right","→"],["up","↑"],["left","←"],["down","↓"]];
+const DEFAULT_SEGS = [["right",3.0],["up",2.0],["right",0.6],["up",1.0],["right",2.5]];
+let segs = [];
+
+function newSeg(dir, L) { return { dir, L, D: 25, mat: "steel_forged", eps: T.materials.steel_forged[1] }; }
+
+function resetDefaults() {
+  segs = DEFAULT_SEGS.map(([d, L]) => newSeg(d, L));
+  $("nb").value = segs.length - 1;
+  $("fluid").value = "water20"; applyFluid();
+  $("elbow").value = "regular_threaded";
+  $("valve").value = "gate_open";
+  $("pumpOn").checked = false; $("Hs").value = 20; $("Qmax").value = 4;
+  document.querySelector('input[name=mode][value=pressure]').checked = true;
+  document.querySelector('input[name=alpha][value=one]').checked = true;
+  $("Q").value = 2.0; $("p1").value = 250; $("p2").value = 0;
+  $("allD").value = 25; $("allMat").value = "steel_forged";
+  renderSegTable(); syncSegSelects(segs.length, segs.length);
+  updateModeFields(); schedule();
+}
+
+function setupTables() {
+  const opt = (k, label) => `<option value="${k}">${esc(label)}</option>`;
+  $("fluid").innerHTML = Object.entries(T.fluids).map(([k, v]) => opt(k, v.name)).join("") + opt("custom", "Custom fluid");
+  const mats = Object.entries(T.materials).map(([k, v]) => opt(k, `${v[0]} (${v[1]} mm)`)).join("");
+  $("allMat").innerHTML = mats;
+  $("elbow").innerHTML = Object.entries(T.elbows).map(([k, v]) => opt(k, `${v[0]}, K = ${v[1]}`)).join("");
+  $("valve").innerHTML = Object.entries(T.valves).map(([k, v]) => opt(k, k === "none" ? v[0] : `${v[0]}, K = ${v[1]}`)).join("");
+}
+
+function applyFluid() {
+  const k = $("fluid").value; if (k === "custom") return;
+  const f = T.fluids[k]; $("rho").value = f.rho; $("mu").value = f.mu; $("pv").value = +(f.pv / 1000).toFixed(3);
+}
+
+function renderSegTable() {
+  const matOpts = Object.entries(T.materials).map(([k, v]) => `<option value="${k}">${esc(v[0])}</option>`).join("") + `<option value="custom">Custom</option>`;
+  $("segtab").querySelector("tbody").innerHTML = segs.map((s, i) => `
+    <tr data-i="${i}">
+      <td>${i + 1}</td>
+      <td><select data-k="dir" title="flow direction in this segment">${DIRS.map(([v, l]) => `<option value="${v}"${v === s.dir ? " selected" : ""}>${l}</option>`).join("")}</select></td>
+      <td><input type="number" data-k="L" value="${s.L}" min="0.01" step="0.1"></td>
+      <td><input type="number" data-k="D" value="${s.D}" min="1" step="1"></td>
+      <td><select data-k="mat">${matOpts}</select></td>
+      <td><input type="number" data-k="eps" value="${s.eps}" min="0" step="0.005" ${s.mat === "custom" ? "" : "readonly tabindex=-1"}></td>
+    </tr>`).join("");
+  $("segtab").querySelectorAll("tr[data-i]").forEach(tr => { tr.querySelector('[data-k=mat]').value = segs[+tr.dataset.i].mat; });
+}
+
+$("segtab").addEventListener("change", onSegEdit);
+$("segtab").addEventListener("input", (e) => { if (e.target.type === "number") onSegEdit(e); });
+function onSegEdit(e) {
+  const tr = e.target.closest("tr[data-i]"); if (!tr) return;
+  const s = segs[+tr.dataset.i], k = e.target.dataset.k;
+  if (k === "dir") s.dir = e.target.value;
+  else if (k === "mat") { s.mat = e.target.value; if (s.mat !== "custom") s.eps = T.materials[s.mat][1]; renderSegTable(); }
+  else s[k] = parseFloat(e.target.value);
+  schedule();
+}
+
+function syncSegSelects(oldN, n) {
+  for (const id of ["valveSeg", "pumpSeg"]) {
+    const el = $(id), cur = +el.value || (id === "valveSeg" ? oldN : 1);
+    el.innerHTML = segs.map((_, i) => `<option value="${i + 1}">${i + 1}</option>`).join("");
+    el.value = id === "valveSeg" ? (cur === oldN ? n : Math.min(cur, n)) : Math.min(cur, n);
+  }
+}
+
+$("nb").addEventListener("input", () => {
+  const n = +$("nb").value + 1, oldN = segs.length;
+  $("nbv").textContent = n - 1;
+  while (segs.length < n) {
+    const last = segs[segs.length - 1];
+    const dir = (last.dir === "right" || last.dir === "left") ? "up" : "right";
+    const s = newSeg(dir, 1.0); s.D = last.D; s.mat = last.mat; s.eps = last.eps; segs.push(s);
+  }
+  segs.length = n;
+  renderSegTable(); syncSegSelects(oldN, n); schedule();
+});
+$("applyAll").addEventListener("click", () => {
+  const D = parseFloat($("allD").value), m = $("allMat").value;
+  segs.forEach(s => { if (D > 0) s.D = D; s.mat = m; s.eps = T.materials[m][1]; });
+  renderSegTable(); schedule();
+});
+$("fluid").addEventListener("change", () => { applyFluid(); schedule(); });
+["rho","mu","pv"].forEach(id => $(id).addEventListener("input", () => { $("fluid").value = "custom"; schedule(); }));
+["Q","p1","p2","Hs","Qmax"].forEach(id => $(id).addEventListener("input", schedule));
+["elbow","valve","valveSeg","pumpSeg","pumpOn"].forEach(id => $(id).addEventListener("change", schedule));
+document.querySelectorAll("input[name=mode], input[name=alpha]").forEach(r => r.addEventListener("change", () => { updateModeFields(); schedule(); }));
+
+function updateModeFields() {
+  const flow = mode() === "flow";
+  $("fQ").classList.toggle("hidden", !flow);
+  $("fp1").classList.toggle("hidden", flow);
+  $("pumpRow").style.opacity = $("pumpOn").checked ? 1 : .45;
+}
+$("pumpOn").addEventListener("change", updateModeFields);
+const mode = () => document.querySelector("input[name=mode]:checked").value;
+
+/* ---------------- run ---------------- */
+let timer = null;
+function schedule() { clearTimeout(timer); timer = setTimeout(run, 180); }
+
+function buildConfig() {
+  const num = (id) => parseFloat($(id).value);
+  const bad = [];
+  const cfg = {
+    fluid: { rho: num("rho"), mu: num("mu"), pv: num("pv") * 1e3 },
+    segments: segs.map(s => ({ dir: s.dir, L: s.L, D: s.D * 1e-3, eps: s.eps * 1e-3 })),
+    elbow: $("elbow").value,
+    valve: { type: $("valve").value, seg: +$("valveSeg").value },
+    pump: { on: $("pumpOn").checked, seg: +$("pumpSeg").value, Hs: num("Hs"), Qmax: num("Qmax") * 1e-3 },
+    alpha_mode: document.querySelector("input[name=alpha]:checked").value,
+    mode: mode(), Q: num("Q") * 1e-3, p1: num("p1") * 1e3, p2: num("p2") * 1e3,
+  };
+  if (!(cfg.fluid.rho > 0)) bad.push("density must be positive");
+  if (!(cfg.fluid.mu > 0)) bad.push("viscosity must be positive");
+  cfg.segments.forEach((s, i) => { if (!(s.L > 0) || !(s.D > 0) || !(s.eps >= 0)) bad.push(`segment ${i + 1} needs L > 0, D > 0, ε ≥ 0`); });
+  if (cfg.mode === "flow" && !(cfg.Q > 0)) bad.push("Q must be positive");
+  if (cfg.mode === "pressure" && !isFinite(cfg.p1)) bad.push("enter p1");
+  if (!isFinite(cfg.p2)) bad.push("enter p2");
+  if (cfg.pump.on && (!(cfg.pump.Hs >= 0) || !(cfg.pump.Qmax > 0))) bad.push("pump needs Hs ≥ 0 and Qmax > 0");
+  return { cfg, bad };
+}
+
+function setStatus(state, text) { $("dot").className = "dot " + state; $("statusText").textContent = text; }
+
+function run() {
+  if (!runCase) return;
+  const { cfg, bad } = buildConfig();
+  if (bad.length) { setStatus("", "Check inputs: " + bad.join("; ")); return; }
+  setStatus("busy", "Computing…");
+  const t0 = performance.now();
+  let out;
+  try { out = JSON.parse(runCase(JSON.stringify(cfg))); }
+  catch (err) { setStatus("", "Python error: " + String(err).split("\n").slice(-2).join(" ")); console.error(err); return; }
+  lastOut = { out, cfg };
+  render(out, cfg);
+  setStatus("ok", `Solved in ${Math.round(performance.now() - t0)} ms (Python ${cfg.mode === "pressure" ? "· root-finding with scipy.optimize.brentq" : "· direct evaluation"})`);
+}
+
+/* ---------------- render ---------------- */
+function render(out, cfg) {
+  $("warns").innerHTML = (out.warnings || []).map(w => `<div class="warn">${esc(w)}</div>`).join("");
+  drawSchematic(out, cfg);
+  if (!out.ok) {
+    $("tiles").innerHTML = ""; ["grade","sys","moody"].forEach(id => $(id).innerHTML = "");
+    $("segres").innerHTML = ""; $("minres").innerHTML = ""; $("steps").innerHTML = ""; return;
+  }
+  const r = out.result, rg = cfg.fluid.rho * 9.81;
+  const tiles = [
+    ["Flow rate Q", fmt(r.Q * 1e3), "L/s", cfg.mode === "pressure"],
+    ["Inlet pressure p₁", fmt(r.p1 / 1e3), "kPa", cfg.mode === "flow"],
+    ["Outlet pressure p₂", fmt(Math.abs(r.p2) < 1e-6 ? 0 : r.p2 / 1e3), "kPa", false],
+    ["Major loss h_L", fmt(r.hL), "m", false],
+    ["Minor loss h_m", fmt(r.hm), "m", false],
+    ["Elevation gain z₂ − z₁", fmt(r.z2 - r.z1), "m", false],
+  ];
+  if (cfg.pump.on) tiles.push(["Pump head h_p", fmt(r.hp), "m", false], ["Pump power to fluid", fmt(r.pump_power), "W", false]);
+  $("tiles").innerHTML = tiles.map(([k, v, u, s]) => `<div class="tile${s ? " solved" : ""}"><div class="k">${k}</div><div class="v">${v}<span class="u">${u}</span></div></div>`).join("");
+
+  drawGrade(r);
+  drawSystem(out.curves, r);
+  drawMoody(out.moody, r);
+  segTable(r); minorTable(r);
+  $("steps").innerHTML = out.steps.map(s => `<li><div class="t">${esc(s.title)}</div><div class="x">${esc(s.text)}</div><pre class="eqs">${esc(s.eqs.join("\n"))}</pre></li>`).join("");
+}
+
+function segTable(r) {
+  const rows = r.segments.map(s => `<tr><td>${s.i}</td><td class="l">${s.dir}</td><td>${fmt(s.L)}</td><td>${fmt(s.D * 1e3)}</td><td>${fmt(s.rel, 3)}</td>
+    <td>${fmt(s.V)}</td><td>${fmt(s.Re, 3)}</td><td class="l">${s.regime}</td><td>${fmt(s.f)}</td><td>${fmt(s.hf)}</td></tr>`).join("");
+  $("segres").innerHTML = `<thead><tr><th>#</th><th class="l">dir</th><th>L (m)</th><th>D (mm)</th><th>ε/D</th><th>V̄ (m/s)</th><th>Re</th><th class="l">regime</th><th>f</th><th>h<sub>L</sub> (m)</th></tr></thead>
+    <tbody>${rows}</tbody><tfoot><tr><td colspan="9" class="l">Total major loss</td><td>${fmt(r.hL)}</td></tr></tfoot>`;
+}
+function minorTable(r) {
+  const rows = r.minors.map(m => `<tr><td class="l">${esc(m.name)}</td><td class="l">${m.where}</td><td>${fmt(m.K, 3)}</td><td>${m.ref_seg}</td><td>${fmt(m.vhead)}</td><td>${fmt(m.h)}</td></tr>`).join("")
+    || `<tr><td class="l" colspan="6">No components with a loss (straight line, no valve).</td></tr>`;
+  $("minres").innerHTML = `<thead><tr><th class="l">component</th><th class="l">location</th><th>K<sub>L</sub></th><th>V̄ of seg.</th><th>V̄²/2g (m)</th><th>h<sub>m</sub> (m)</th></tr></thead>
+    <tbody>${rows}</tbody><tfoot><tr><td colspan="5" class="l">Total minor loss</td><td>${fmt(r.hm)}</td></tr></tfoot>`;
+}
+
+/* ---------------- schematic ---------------- */
+function drawSchematic(out, cfg) {
+  const svg = $("schem"), W = svg.clientWidth || 800, H = 300, pad = 46;
+  const geo = out.ok ? out.result.geometry : out.geometry;
+  const nodes = geo.nodes;
+  const xs = nodes.map(n => n[0]), zs = nodes.map(n => n[1]);
+  let x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+  const span = Math.max(x1 - x0, z1 - z0, 1e-6);
+  const sc = Math.min((W - 2 * pad) / Math.max(x1 - x0, span * 0.15), (H - 2 * pad) / Math.max(z1 - z0, span * 0.15));
+  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  const X = (x) => W / 2 + (x - cx) * sc, Y = (z) => H / 2 - (z - cz) * sc;
+  const Ds = cfg.segments.map(s => s.D), dmin = Math.min(...Ds), dmax = Math.max(...Ds);
+  const wOf = (D) => dmax > dmin ? 7 + 11 * (D - dmin) / (dmax - dmin) : 11;
+  let g = "";
+  // datum
+  g += `<line x1="${pad / 2}" x2="${W - pad / 2}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--rule-strong)" stroke-dasharray="4 4"/>`;
+  g += `<text x="${W - pad / 2}" y="${Y(0) - 5}" text-anchor="end" font-size="11" fill="var(--ink-3)">z = 0</text>`;
+  // pipe outline then fill
+  for (const pass of [0, 1]) cfg.segments.forEach((s, i) => {
+    const [a, b] = [nodes[i], nodes[i + 1]], w = wOf(s.D);
+    g += `<line x1="${X(a[0])}" y1="${Y(a[1])}" x2="${X(b[0])}" y2="${Y(b[1])}" stroke="${pass ? "var(--pipe)" : "var(--pipe-edge)"}" stroke-width="${pass ? w : w + 3}" stroke-linecap="${i === 0 || i === cfg.segments.length - 1 ? "butt" : "round"}"/>`;
+  });
+  // flow chevrons and hit areas
+  cfg.segments.forEach((s, i) => {
+    const [a, b] = [nodes[i], nodes[i + 1]];
+    const mx = X(a[0] + 0.45 * (b[0] - a[0])), my = Y(a[1] + 0.45 * (b[1] - a[1]));
+    const ang = Math.atan2(Y(b[1]) - Y(a[1]), X(b[0]) - X(a[0])) * 180 / Math.PI;
+    g += `<path d="M-4,-4 L2,0 L-4,4" transform="translate(${mx},${my}) rotate(${ang})" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linecap="round"/>`;
+    const nx = -Math.sin(ang * Math.PI / 180), ny = Math.cos(ang * Math.PI / 180);
+    const lx = X((a[0] + b[0]) / 2) + nx * (wOf(s.D) / 2 + 12), ly = Y((a[1] + b[1]) / 2) + ny * (wOf(s.D) / 2 + 12) + 4;
+    g += `<text x="${lx}" y="${ly}" text-anchor="middle" font-size="11" fill="var(--ink-2)">S${i + 1}</text>`;
+    g += `<line class="hit" data-seg="${i}" x1="${X(a[0])}" y1="${Y(a[1])}" x2="${X(b[0])}" y2="${Y(b[1])}" stroke="transparent" stroke-width="22"/>`;
+  });
+  // fittings
+  const minors = out.ok ? out.result.minors : [];
+  geo.junctions.forEach((items, j) => {
+    if (!items.length) return;
+    const n = nodes[j + 1];
+    g += `<text class="hit" data-junc="${j}" x="${X(n[0]) + 9}" y="${Y(n[1]) - 7}" font-size="19" fill="var(--red)" font-weight="700">∗</text>`;
+  });
+  const pos = (k, t) => { const a = nodes[k], b = nodes[k + 1]; return [X(a[0] + t * (b[0] - a[0])), Y(a[1] + t * (b[1] - a[1]))]; };
+  if (cfg.valve.type !== "none") {
+    const [vx, vy] = pos(cfg.valve.seg - 1, 0.65);
+    g += `<g class="hit" data-valve="1" transform="translate(${vx},${vy})"><circle r="9" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.6"/><path d="M-6,-6L6,6M6,-6L-6,6" stroke="var(--ink)" stroke-width="1.6"/></g>`;
+    g += `<text x="${vx + 13}" y="${vy - 11}" font-size="19" fill="var(--red)" font-weight="700">∗</text>`;
+  }
+  if (cfg.pump.on) {
+    const k = cfg.pump.seg - 1, [px, py] = pos(k, 0.25), a = nodes[k], b = nodes[k + 1];
+    const ang = Math.atan2(Y(b[1]) - Y(a[1]), X(b[0]) - X(a[0])) * 180 / Math.PI;
+    g += `<g class="hit" data-pump="1" transform="translate(${px},${py})"><circle r="13" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.8"/><path d="M-5,-7 L8,0 L-5,7Z" transform="rotate(${ang})" fill="var(--ink)"/></g>`;
+  }
+  // end points
+  const e1 = nodes[0], e2 = nodes[nodes.length - 1];
+  g += `<circle cx="${X(e1[0])}" cy="${Y(e1[1])}" r="4.5" fill="var(--ink)"/><text x="${X(e1[0]) - 8}" y="${Y(e1[1]) - 12}" font-size="13" font-weight="600" text-anchor="end" fill="var(--ink)">1</text>`;
+  g += `<circle cx="${X(e2[0])}" cy="${Y(e2[1])}" r="4.5" fill="var(--ink)"/><text x="${X(e2[0]) + 8}" y="${Y(e2[1]) - 12}" font-size="13" font-weight="600" fill="var(--ink)">2</text>`;
+  const d0 = cfg.segments[0].dir, v0 = {right:[-1,0],left:[1,0],up:[0,1],down:[0,-1]}[d0];
+  const ax = X(e1[0]) + v0[0] * 40, ay = Y(e1[1]) - v0[1] * 40 * -1;
+  g += `<defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--s1)"/></marker></defs>`;
+  g += `<line x1="${ax}" y1="${ay}" x2="${X(e1[0]) + v0[0] * 10}" y2="${Y(e1[1]) + v0[1] * 10}" stroke="var(--s1)" stroke-width="2" marker-end="url(#arr)"/>`;
+  g += `<text x="${ax + v0[0] * 6}" y="${ay - 8}" font-size="12" fill="var(--s1)" text-anchor="middle">Q</text>`;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = resolveVars(g);
+
+  svg.querySelectorAll(".hit").forEach(el => {
+    el.addEventListener("mousemove", (ev) => {
+      let html = "";
+      if (!out.ok) { html = "No forward flow for these settings"; }
+      else if (el.dataset.seg !== undefined) {
+        const s = out.result.segments[+el.dataset.seg];
+        html = `<b>Segment ${s.i}</b> (${s.dir})<br>L = ${fmt(s.L)} m, D = ${fmt(s.D * 1e3)} mm, ε/D = ${fmt(s.rel, 3)}<br>V̄ = ${fmt(s.V)} m/s, Re = ${fmt(s.Re, 3)} (${s.regime})<br>f = ${fmt(s.f)}, h<sub>L</sub> = ${fmt(s.hf)} m`;
+      } else if (el.dataset.junc !== undefined) {
+        const j = +el.dataset.junc;
+        html = `<b>Junction ${j + 1}–${j + 2}</b><br>` + minors.filter(m => m.where === `junction ${j + 1}-${j + 2}`).map(m => `${esc(m.name)}: K = ${fmt(m.K, 3)}, h = ${fmt(m.h)} m`).join("<br>");
+      } else if (el.dataset.valve) {
+        const m = minors.find(m => m.name.startsWith("Valve")); html = `<b>${esc(m.name)}</b><br>K = ${fmt(m.K, 3)}, h = ${fmt(m.h)} m`;
+      } else if (el.dataset.pump) {
+        html = `<b>Pump</b><br>h<sub>p</sub> = ${fmt(out.result.hp)} m at Q = ${fmt(out.result.Q * 1e3)} L/s<br>power to fluid = ${fmt(out.result.pump_power)} W`;
+      }
+      showTip(html, ev);
+    });
+    el.addEventListener("mouseleave", hideTip);
+    el.style.cursor = "default";
+  });
+}
+
+/* ---------------- tiny SVG plotting ---------------- */
+function niceStep(range, n) { const raw = range / n, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p;
+  return (m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10) * p; }
+function linTicks(a, b, n = 5) { const st = niceStep(b - a, n), out = []; for (let v = Math.ceil(a / st) * st; v <= b + st * 1e-9; v += st) out.push(+v.toPrecision(12)); return out; }
+function niceRange(a, b) { if (a === b) { a -= 1; b += 1; } const st = niceStep(b - a, 5); return [Math.floor(a / st) * st, Math.ceil(b / st) * st]; }
+
+function plot(svg, o) {
+  const W = svg.clientWidth || 600, H = +svg.getAttribute("height"), m = { l: 58, r: o.rightPad || 16, t: 10, b: 42 };
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const sx = o.xlog ? (v) => m.l + (Math.log10(v) - Math.log10(o.xr[0])) / (Math.log10(o.xr[1]) - Math.log10(o.xr[0])) * pw
+                    : (v) => m.l + (v - o.xr[0]) / (o.xr[1] - o.xr[0]) * pw;
+  const sy = o.ylog ? (v) => m.t + ph - (Math.log10(v) - Math.log10(o.yr[0])) / (Math.log10(o.yr[1]) - Math.log10(o.yr[0])) * ph
+                    : (v) => m.t + ph - (v - o.yr[0]) / (o.yr[1] - o.yr[0]) * ph;
+  let g = `<defs><clipPath id="clip-${svg.id}"><rect x="${m.l}" y="${m.t}" width="${pw}" height="${ph}"/></clipPath></defs>`;
+  const grid = (v, horiz, major, label) => {
+    if (horiz) { const y = sy(v); g += `<line x1="${m.l}" x2="${m.l + pw}" y1="${y}" y2="${y}" stroke="${major ? "var(--grid)" : "var(--grid-minor)"}"/>`;
+      if (label !== null) g += `<text x="${m.l - 7}" y="${y + 4}" text-anchor="end" font-size="11" fill="var(--ink-2)">${label}</text>`; }
+    else { const x = sx(v); g += `<line y1="${m.t}" y2="${m.t + ph}" x1="${x}" x2="${x}" stroke="${major ? "var(--grid)" : "var(--grid-minor)"}"/>`;
+      if (label !== null) g += `<text x="${x}" y="${m.t + ph + 16}" text-anchor="middle" font-size="11" fill="var(--ink-2)">${label}</text>`; }
+  };
+  const logTicks = (r, horiz, lab) => { for (let d = Math.floor(Math.log10(r[0])); d <= Math.ceil(Math.log10(r[1])); d++)
+      for (let k = 1; k <= 9; k++) { const v = k * Math.pow(10, d); if (v < r[0] * 0.999 || v > r[1] * 1.001) continue;
+        grid(v, horiz, k === 1, lab(v, k, d)); } };
+  if (o.xlog) logTicks(o.xr, false, (v, k, d) => k === 1 ? "10" + sup(d) : null); else linTicks(...o.xr).forEach(v => grid(v, false, true, fmt(v, 3)));
+  if (o.ylog) logTicks(o.yr, true, (v, k, d) => [1, 2, 3, 5].includes(k) ? fmt(v, 2) : null); else linTicks(...o.yr).forEach(v => grid(v, true, true, fmt(v, 3)));
+  g += `<line x1="${m.l}" x2="${m.l + pw}" y1="${m.t + ph}" y2="${m.t + ph}" stroke="var(--ink-3)"/>`;
+  g += `<text x="${m.l + pw / 2}" y="${H - 6}" text-anchor="middle" font-size="12" fill="var(--ink-2)">${o.xlab}</text>`;
+  g += `<text transform="translate(14,${m.t + ph / 2}) rotate(-90)" text-anchor="middle" font-size="12" fill="var(--ink-2)">${o.ylab}</text>`;
+  g += `<g clip-path="url(#clip-${svg.id})">`;
+  for (const s of o.series) {
+    const d = s.x.map((x, i) => (i ? "L" : "M") + sx(x).toFixed(2) + "," + sy(s.y[i]).toFixed(2)).join("");
+    g += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.width || 2}" ${s.dash ? `stroke-dasharray="${s.dash}"` : ""} stroke-linejoin="round"/>`;
+  }
+  g += `</g>`;
+  for (const t of (o.texts || [])) g += `<text x="${sx(t.x) + (t.dx || 0)}" y="${sy(t.y) + (t.dy || 0)}" font-size="10.5" fill="var(--ink-3)" ${t.anchor ? `text-anchor="${t.anchor}"` : ""}>${t.s}</text>`;
+  g += `<g class="hov"></g>`;
+  for (const [i, p] of (o.points || []).entries()) {
+    g += `<circle cx="${sx(p.x)}" cy="${sy(p.y)}" r="5.5" fill="${p.color}" stroke="var(--surface)" stroke-width="2"/>`;
+    if (p.label) g += `<text x="${sx(p.x) + 9}" y="${sy(p.y) - 7}" font-size="11.5" font-weight="600" fill="var(--ink)">${p.label}</text>`;
+    g += `<circle class="pt" data-i="${i}" cx="${sx(p.x)}" cy="${sy(p.y)}" r="12" fill="transparent"/>`;
+  }
+  g += `<rect class="ov" x="${m.l}" y="${m.t}" width="${pw}" height="${ph}" fill="transparent" ${o.crosshair ? "" : 'pointer-events="none"'}/>`;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = resolveVars(g);
+  // move point hit circles above overlay
+  svg.querySelectorAll(".pt").forEach(c => { svg.appendChild(c);
+    c.addEventListener("mousemove", ev => showTip(o.points[+c.dataset.i].tip, ev)); c.addEventListener("mouseleave", hideTip); });
+  if (o.crosshair) {
+    const ov = svg.querySelector(".ov"), hov = svg.querySelector(".hov");
+    ov.addEventListener("mousemove", (ev) => {
+      const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+      const loc = pt.matrixTransform(svg.getScreenCTM().inverse());
+      const xd = o.xr[0] + (loc.x - m.l) / pw * (o.xr[1] - o.xr[0]);
+      let best = 0, bd = Infinity; const X0 = o.series[0].x;
+      X0.forEach((x, i) => { const d = Math.abs(x - xd); if (d < bd) { bd = d; best = i; } });
+      const xv = X0[best];
+      let h = `<line x1="${sx(xv)}" x2="${sx(xv)}" y1="${m.t}" y2="${m.t + ph}" stroke="var(--ink-3)" stroke-dasharray="3 3"/>`;
+      let html = `<b>${o.xname} = ${fmt(xv)} ${o.xunit}</b>`;
+      for (const s of o.series) { if (s.noHover) continue; const yv = s.y[best];
+        h += `<circle cx="${sx(xv)}" cy="${sy(yv)}" r="4" fill="${s.color}" stroke="var(--surface)" stroke-width="1.5"/>`;
+        html += `<br><span class="sw" style="background:${s.color}"></span>${s.name}: ${fmt(yv)} ${o.yunit}`; }
+      if (o.extra) html += o.extra(best);
+      hov.innerHTML = resolveVars(h); showTip(html, ev);
+    });
+    ov.addEventListener("mouseleave", () => { hov.innerHTML = ""; hideTip(); });
+  }
+}
+
+function drawGrade(r) {
+  const gr = r.grade, all = gr.egl.concat(gr.hgl, gr.z);
+  const yr = niceRange(Math.min(...all), Math.max(...all)), xr = [0, gr.s[gr.s.length - 1]];
+  plot($("grade"), { xr, yr, xlab: "distance along the pipe s (m)", ylab: "head (m)", crosshair: true, xname: "s", xunit: "m", yunit: "m",
+    series: [ { name: "pipe elevation z", x: gr.s, y: gr.z, color: "var(--ink-3)", dash: "5 4", width: 1.5 },
+              { name: "EGL", x: gr.s, y: gr.egl, color: "var(--s1)" }, { name: "HGL", x: gr.s, y: gr.hgl, color: "var(--s2)" } ],
+    extra: (i) => `<br>gauge pressure: ${fmt(gr.p[i] / 1e3)} kPa` });
+}
+
+function drawSystem(c, r) {
+  const all = c.required.concat(c.available, [0]);
+  const yr = niceRange(Math.min(...all), Math.max(...all));
+  const Q = c.Q.map(q => q * 1e3);
+  plot($("sys"), { xr: [0, Q[Q.length - 1]], yr, xlab: "flow rate Q (L/s)", ylab: "head (m)", crosshair: true, xname: "Q", xunit: "L/s", yunit: "m",
+    series: [ { name: "required", x: Q, y: c.required, color: "var(--s1)" }, { name: "available", x: Q, y: c.available, color: "var(--s2)" } ],
+    points: [{ x: r.Q * 1e3, y: r.z2 - r.z1 + r.alpha2 * r.v2head - r.alpha1 * r.v1head + r.hL + r.hm, color: "var(--ink)", label: "operating point",
+      tip: `<b>Operating point</b><br>Q = ${fmt(r.Q * 1e3)} L/s<br>head = ${fmt(r.z2 - r.z1 + r.alpha2 * r.v2head - r.alpha1 * r.v1head + r.hL + r.hm)} m` }] });
+}
+
+function drawMoody(mo, r) {
+  // widen the chart when a segment sits outside the usual Moody range
+  const Res = r.segments.map(s => s.Re), fs = r.segments.map(s => s.f);
+  const xlo = Math.max(10, Math.min(600, Math.pow(10, Math.floor(Math.log10(Math.min(...Res) * 0.8)))));
+  const yhi = Math.max(0.1, Math.max(...fs) * 1.6);
+  const lamRe = Array.from({ length: 30 }, (_, k) => xlo * Math.pow(2300 / xlo, k / 29));
+  const series = [{ name: "laminar 64/Re", x: lamRe, y: lamRe.map(v => 64 / v), color: "var(--ink-2)", width: 1.5 }];
+  const texts = [];
+  mo.curves.forEach(c => { series.push({ name: "ε/D", x: c.Re, y: c.f, color: "var(--grid-curve)", width: 1.2 });
+    if ([0, 1e-4, 1e-3, 5e-3, 0.01, 0.02, 0.05].includes(c.rel))
+      texts.push({ x: 1e8, y: c.f[c.f.length - 1], s: c.rel === 0 ? "smooth" : fmt(c.rel, 2), dx: 4, dy: 4 }); });
+  // group segments that share a point
+  const groups = new Map();
+  r.segments.forEach(s => { const key = s.Re.toPrecision(4) + "|" + s.f.toPrecision(4); if (!groups.has(key)) groups.set(key, []); groups.get(key).push(s); });
+  const pts = [...groups.values()].map(gs => { const s = gs[0];
+    return { x: Math.min(Math.max(s.Re, xlo), 1e8), y: Math.min(Math.max(s.f, 0.008), yhi), color: "var(--s1)", label: "S" + gs.map(q => q.i).join(","),
+      tip: `<b>Segment${gs.length > 1 ? "s" : ""} ${gs.map(q => q.i).join(", ")}</b><br>Re = ${fmt(s.Re, 3)} (${s.regime})<br>ε/D = ${fmt(s.rel, 3)}<br>f = ${fmt(s.f)}` }; });
+  plot($("moody"), { xr: [xlo, 1e8], yr: [0.008, yhi], xlog: true, ylog: true, xlab: "Reynolds number Re", ylab: "friction factor f",
+    series, texts, points: pts, rightPad: 44 });
+}
+
+/* ---------------- panels ---------------- */
+function toggle(btn, sec) {
+  const on = btn.getAttribute("aria-pressed") !== "true";
+  btn.setAttribute("aria-pressed", on); $(sec).classList.toggle("hidden", !on);
+  if (on) { $(sec).scrollIntoView({ behavior: "smooth", block: "start" }); if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([$(sec)]); }
+}
+$("btnHand").addEventListener("click", () => toggle($("btnHand"), "hand"));
+$("btnCode").addEventListener("click", () => toggle($("btnCode"), "code"));
+$("codeView").textContent = PYSRC;
+$("dl").addEventListener("click", () => { const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([PYSRC], { type: "text/x-python" })); a.download = "pipe_head_loss.py"; a.click(); });
+$("copy").addEventListener("click", async () => { try { await navigator.clipboard.writeText(PYSRC); $("copy").textContent = "Copied"; setTimeout(() => $("copy").textContent = "Copy", 1500); } catch (e) {} });
+let rT = null; addEventListener("resize", () => { clearTimeout(rT); rT = setTimeout(() => lastOut && render(lastOut.out, lastOut.cfg), 150); });
+document.querySelectorAll('nav a').forEach(a => a.addEventListener('click', () => {}));
+
+/* ---------------- boot ---------------- */
+(async function boot() {
+  try {
+    setStatus("busy", "Loading Pyodide…");
+    py = await loadPyodide({ indexURL: "https://cdn.jsdelivr.net/pyodide/v0.27.7/full/" });
+    setStatus("busy", "Loading NumPy and SciPy…");
+    await py.loadPackage(["numpy", "scipy"]);
+    py.runPython(PYSRC);
+    runCase = py.globals.get("run_case");
+    T = JSON.parse(py.globals.get("tables_json")());
+    setupTables();
+    $("loading").remove();
+    resetDefaults();
+  } catch (err) {
+    console.error(err);
+    setStatus("", "Could not start Python in this browser: " + err);
+    $("loading").textContent = "Python failed to load. An internet connection is needed the first time (Pyodide is loaded from a CDN).";
+  }
+})();
+</script>
+</body>
+</html>
